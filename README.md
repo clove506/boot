@@ -76,10 +76,24 @@ ai-harness --repo payment-service distill --demo-incident --pack payment-safety
 ai-harness --repo payment-service distill --demo-incident --pack payment-safety --yes
 ```
 
-### 5. 3 层叠加 Eval 回归、跨模型对比与成本账本
+### 5. 3 层叠加 Eval 回归、防漂移巡检、跨模型对比与成本账本
 
 ```bash
+ai-harness --repo payment-service doc-audit --fix
 ai-harness --repo payment-service eval
 ai-harness --repo payment-service bench --pack payment-safety --runners offline
 ai-harness --repo payment-service metrics
 ```
+
+---
+
+## v0.3 强制工程约束（机器门禁，不靠自觉）
+
+| 约束维度 | 实现位置 | 强制机制 |
+|---|---|---|
+| **Smart Zone 上下文与 Effort 预算** | `packs/_builtin/skills.json` + `governance_gate.py` | 每阶段声明 `effort_level`（`low/medium/high`，禁止盲目拉满）与 `max_context_tokens`；超限直接阻断 |
+| **统一领域词典（Glossary）** | `packs/payment-safety/glossary.json` | 强制 Stages `01-03` 校验，出现混淆别名（如把 `Refund` 写成 `chargeback`、把 `UNKNOWN_TIMEOUT` 写成 `safe_to_retry`）直接失败 |
+| **Merge Danger 风险分级** | `governance_gate.py` + `pipeline.py` | 自动将改动文件分级为 `LOW / MEDIUM / CRITICAL`；触碰账本/幂等/状态机/限流等核心文件自动升级为 `CRITICAL` 并强制 CD 人工审批 |
+| **防熵增静态规则** | `packs/java-spring/rules.json` | 新增拦截硬编码外部 URL（`JAVA-003`）与硬编码密钥/Token（`JAVA-004`），并配齐负向 Eval 回归用例 |
+| **防漂移模块地图与文档巡检** | `ai-harness doc-audit` | 对比 `.ai-harness/module_map.json` 与真实源码树并扫描失效 Markdown 本地链接，已接入 GitHub Actions CI 门禁 |
+| **并发工作区隔离** | `ai-harness run --worktree-isolate` | 在独立 `git worktree` 中执行多 Agent 改造，避免互相踩文件 |

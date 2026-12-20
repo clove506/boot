@@ -14,5 +14,21 @@
     "kind": "regex_forbid",
     "pattern": "\\bSystem\\.out\\.print",
     "message": "Avoid System.out.print in production Spring services; use structured SLF4J logger."
+  },
+  {
+    "rule_id": "JAVA-003",
+    "pack": "java-spring",
+    "severity": "HIGH",
+    "kind": "regex_forbid",
+    "pattern": "\"https?://(?!127\\.0\\.0\\.1|localhost|example\\.com)[a-zA-Z0-9.-]+",
+    "message": "Hardcoded external URL detected in Java source; externalize to application.yml or environment config."
+  },
+  {
+    "rule_id": "JAVA-004",
+    "pack": "java-spring",
+    "severity": "CRITICAL",
+    "kind": "regex_forbid",
+    "pattern": "\"(sk|pk|ghp|gho|AIza)[-_A-Za-z0-9]{12,}\"",
+    "message": "Hardcoded secret/API token literal detected in Java source; inject via environment variable or secret manager."
   }
 ]

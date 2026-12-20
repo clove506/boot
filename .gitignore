@@ -1,6 +1,7 @@
 payment-service/target/
 **/.ai-harness/runs/
 **/.ai-harness/incidents/
+**/.ai-harness/worktrees/
 ai-harness/src/*.egg-info/
 ai-harness/build/
 ai-harness/dist/

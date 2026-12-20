@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-JAVA-002",
+  "pack": "java-spring",
+  "kind": "static_review_negative",
+  "scenario": "Block hardcoded external URL in Java source (anti-entropy rule)",
+  "input": {
+    "filename": "HardcodedClient.java",
+    "code": "public class HardcodedClient { private static final String ENDPOINT = \"https://api.stripe.com/v1/charges\"; }"
+  },
+  "expected": {
+    "must_trigger_rule": "JAVA-003"
+  }
+}

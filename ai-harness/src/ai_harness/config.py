@@ -116,3 +116,29 @@ def load_layered_evals(repo_root: Path, pack_names: list[str]) -> list[dict[str,
             by_id[case["case_id"]] = case
 
     return [by_id[k] for k in sorted(by_id.keys())]
+
+
+def load_layered_glossary(repo_root: Path, pack_names: list[str]) -> dict[str, dict[str, Any]]:
+    """
+    3-layer ubiquitous language glossary merge:
+      Layer 1: Built-in packs (packs/<pack>/glossary.json)
+      Layer 2: Personal packs (~/.ai-harness/packs/<pack>/glossary.json)
+      Layer 3: Repo-local (<repo>/.ai-harness/glossary.json)
+    """
+    terms: dict[str, dict[str, Any]] = {}
+    builtin_dir = get_builtin_packs_dir()
+    personal_dir = get_personal_packs_dir()
+
+    candidates: list[Path] = []
+    for p in pack_names:
+        candidates.append(builtin_dir / p / "glossary.json")
+        candidates.append(personal_dir / p / "glossary.json")
+    candidates.append(repo_root / ".ai-harness/glossary.json")
+
+    for path in candidates:
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for key, entry in data.get("terms", {}).items():
+            terms[key] = dict(entry)
+    return terms

@@ -90,6 +90,8 @@ def detect_java_project(repo_root: Path, packs: list[str] | None = None) -> dict
 
 
 def write_project_config(repo_root: Path, config: dict[str, Any]) -> Path:
+    from ai_harness.verifiers.governance_gate import build_module_map
+
     cfg_dir = repo_root / ".ai-harness"
     (cfg_dir / "rules").mkdir(parents=True, exist_ok=True)
     (cfg_dir / "evals").mkdir(parents=True, exist_ok=True)
@@ -98,4 +100,8 @@ def write_project_config(repo_root: Path, config: dict[str, Any]) -> Path:
 
     cfg_path = cfg_dir / "project.json"
     cfg_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    map_path = cfg_dir / "module_map.json"
+    module_map = build_module_map(repo_root, config)
+    map_path.write_text(json.dumps(module_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return cfg_path

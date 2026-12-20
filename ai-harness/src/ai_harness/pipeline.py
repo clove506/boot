@@ -8,11 +8,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ai_harness.config import load_layered_rules, load_layered_skills, load_project_config
+from ai_harness.config import (
+    load_layered_glossary,
+    load_layered_rules,
+    load_layered_skills,
+    load_project_config,
+)
 from ai_harness.models import GateCheck, LedgerRecord, StageResult
 from ai_harness.runners.base import AgentRunner
 from ai_harness.verifiers.build_test_gate import run_build_gate, run_test_and_boundary_gate
 from ai_harness.verifiers.cd_gate import run_cd_gate
+from ai_harness.verifiers.governance_gate import (
+    build_module_map,
+    classify_merge_danger,
+    verify_glossary_compliance,
+    verify_smart_zone_budget,
+)
 from ai_harness.verifiers.schema_gate import verify_stage_schema
 from ai_harness.verifiers.static_review_gate import run_static_review_gate
 
@@ -29,8 +40,14 @@ STAGE_ORDER = [
 
 class PortableL5Pipeline:
     """
-    Zero-hardcoding 7-stage L5 AI Coding Pipeline.
-    Reads <repo>/.ai-harness/project.json and merges 3 layers of skills, rules, and evals.
+    Zero-hardcoding 7-stage L5 AI Coding Pipeline (v0.3).
+    Enforces hard deterministic constraints:
+      - Smart Zone context token & effort budget per stage
+      - Ubiquitous Language glossary compliance (Stages 01-03)
+      - Compact module_map injection (prevents duplicate logic)
+      - Layered static safety + anti-entropy scan (Stage 06)
+      - Merge Danger classification (LOW/MEDIUM/CRITICAL) escalating approval
+      - Optional git branch or worktree isolation
     """
 
     def __init__(
@@ -39,33 +56,50 @@ class PortableL5Pipeline:
         runner: AgentRunner,
         auto_approve_cd: bool = False,
         branch_isolate: bool = False,
+        worktree_isolate: bool = False,
     ):
         self.repo_root = repo_root.resolve()
         self.project_cfg = load_project_config(self.repo_root)
         self.packs: list[str] = self.project_cfg.get("packs", ["java-spring"])
         self.skills = load_layered_skills(self.repo_root, self.packs)
         self.rules = load_layered_rules(self.repo_root, self.packs)
+        self.glossary = load_layered_glossary(self.repo_root, self.packs)
         self.runner = runner
         self.auto_approve_cd = auto_approve_cd
         self.branch_isolate = branch_isolate or bool(self.project_cfg.get("git", {}).get("branch_isolation", False))
+        self.worktree_isolate = worktree_isolate
         self.runs_dir = self.repo_root / ".ai-harness/runs"
         self.incidents_dir = self.repo_root / ".ai-harness/incidents"
         self.runs_dir.mkdir(parents=True, exist_ok=True)
         self.incidents_dir.mkdir(parents=True, exist_ok=True)
 
-    def _maybe_create_branch(self, req_id: str) -> str | None:
-        if not self.branch_isolate:
-            return None
+    def _setup_isolation(self, req_id: str) -> tuple[str | None, Path]:
         prefix = self.project_cfg.get("git", {}).get("branch_prefix", "ai-harness/")
-        branch = f"{prefix}{req_id.lower()}-{uuid.uuid4().hex[:4]}"
-        proc = subprocess.run(
-            ["git", "checkout", "-b", branch],
-            cwd=str(self.repo_root),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return branch if proc.returncode == 0 else None
+        if self.worktree_isolate:
+            branch = f"{prefix}{req_id.lower()}-{uuid.uuid4().hex[:4]}"
+            wt_dir = self.repo_root / ".ai-harness/worktrees" / branch.replace("/", "-")
+            wt_dir.parent.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.run(
+                ["git", "worktree", "add", "-b", branch, str(wt_dir)],
+                cwd=str(self.repo_root),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return branch, wt_dir
+        if self.branch_isolate:
+            branch = f"{prefix}{req_id.lower()}-{uuid.uuid4().hex[:4]}"
+            proc = subprocess.run(
+                ["git", "checkout", "-b", branch],
+                cwd=str(self.repo_root),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return branch, self.repo_root
+        return None, self.repo_root
 
     def _record_incident(self, run_id: str, stage_id: str, gates: list[GateCheck], context: dict[str, Any]) -> Path:
         inc_path = self.incidents_dir / f"INC-{run_id}-{stage_id}.json"
@@ -80,6 +114,11 @@ class PortableL5Pipeline:
         inc_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return inc_path
 
+    def _load_module_map_summary(self) -> list[str]:
+        map_path = self.repo_root / ".ai-harness/module_map.json"
+        data = json.loads(map_path.read_text(encoding="utf-8")) if map_path.exists() else build_module_map(self.repo_root, self.project_cfg)
+        return [f"{m['package']}.{m['symbol']} ({m['kind']})" for m in data.get("modules", [])]
+
     def run(self, requirement_path: Path) -> dict[str, Any]:
         req = json.loads(requirement_path.read_text(encoding="utf-8"))
         req_id = req.get("requirement_id", "REQ-000")
@@ -87,35 +126,61 @@ class PortableL5Pipeline:
         run_dir = self.runs_dir / run_id
         run_dir.mkdir(parents=True, exist_ok=True)
 
-        created_branch = self._maybe_create_branch(req_id)
+        created_branch, exec_root = self._setup_isolation(req_id)
         t0 = time.time()
-        context: dict[str, Any] = {"requirement": req, "project": self.project_cfg, "stages": {}}
+        context: dict[str, Any] = {
+            "requirement": req,
+            "project": self.project_cfg,
+            "glossary_canonical_terms": {k: v.get("canonical") for k, v in self.glossary.items()},
+            "module_map": self._load_module_map_summary(),
+            "stages": {},
+        }
         results: list[StageResult] = []
         new_assets: list[str] = []
         human_interventions = 0
         overall_status = "PASSED"
+        merge_danger = "LOW"
 
         for stage_id in STAGE_ORDER:
             skill = self.skills[stage_id]
             st0 = time.time()
             gates: list[GateCheck] = []
 
+            # Hard constraint 1: Smart Zone context token & effort budget
+            gates.extend(verify_smart_zone_budget(stage_id, skill, context))
+
             if stage_id == "06_review":
-                rev_gates, findings = run_static_review_gate(self.repo_root, self.project_cfg, self.rules)
+                rev_gates, findings = run_static_review_gate(exec_root, self.project_cfg, self.rules)
                 context["static_review_findings"] = findings
                 gates.extend(rev_gates)
 
-            if skill.get("requires_human_approval") and not self.auto_approve_cd:
+                changed = context.get("stages", {}).get("04_coding", {}).get("changed_files", [])
+                merge_danger, danger_hits = classify_merge_danger(changed, self.project_cfg)
+                gates.append(
+                    GateCheck(
+                        name="06_review:merge_danger_classified",
+                        passed=True,
+                        detail=f"merge_danger={merge_danger}, hits={danger_hits[:4]}",
+                    )
+                )
+
+            requires_approval = bool(skill.get("requires_human_approval")) or (
+                stage_id == "07_cd" and merge_danger == "CRITICAL"
+            )
+            if requires_approval and not self.auto_approve_cd:
                 human_interventions += 1
                 gates.append(
                     GateCheck(
                         name=f"{stage_id}:human_approval",
                         passed=False,
-                        detail="CD requires explicit approval (pass --auto-approve-cd for unattended run).",
+                        detail=(
+                            f"merge_danger={merge_danger}; CD requires explicit human approval "
+                            "(pass --auto-approve-cd for unattended drill)."
+                        ),
                     )
                 )
                 art = run_dir / f"{stage_id}.json"
-                art.write_text(json.dumps({"status": "BLOCKED_FOR_APPROVAL"}, indent=2), encoding="utf-8")
+                art.write_text(json.dumps({"status": "BLOCKED_FOR_APPROVAL", "merge_danger": merge_danger}, indent=2), encoding="utf-8")
                 results.append(
                     StageResult(
                         stage_id=stage_id,
@@ -126,31 +191,36 @@ class PortableL5Pipeline:
                         runner_name=self.runner.name,
                         artifact_path=str(art.relative_to(self.repo_root)),
                         gates=gates,
-                        summary="Waiting for human approval.",
+                        summary=f"Waiting for human approval (merge_danger={merge_danger}).",
                     )
                 )
                 overall_status = "BLOCKED_FOR_APPROVAL"
                 break
 
-            resp = self.runner.invoke(stage_id, skill, context, self.repo_root)
+            resp = self.runner.invoke(stage_id, skill, context, exec_root)
             output = resp.output
             gates.extend(verify_stage_schema(stage_id, output, skill))
 
+            # Hard constraint 2: Ubiquitous Language glossary check (Stages 01-03)
+            if stage_id in ("01_requirement", "02_functional", "03_design"):
+                gates.extend(verify_glossary_compliance(stage_id, output, self.glossary))
+
             if stage_id == "04_coding":
-                gates.extend(run_build_gate(self.repo_root, self.project_cfg))
+                gates.extend(run_build_gate(exec_root, self.project_cfg))
             elif stage_id == "05_test_fault":
-                gates.extend(run_test_and_boundary_gate(self.repo_root, self.project_cfg))
+                gates.extend(run_test_and_boundary_gate(exec_root, self.project_cfg))
             elif stage_id == "06_review":
+                output["merge_danger"] = merge_danger
                 verdict_ok = output.get("verdict") == "APPROVE"
                 gates.append(
                     GateCheck(
                         name="06_review:reviewer_verdict",
                         passed=verdict_ok,
-                        detail=f"verdict={output.get('verdict')}, findings={len(output.get('findings', []))}",
+                        detail=f"verdict={output.get('verdict')}, merge_danger={merge_danger}, findings={len(output.get('findings', []))}",
                     )
                 )
             elif stage_id == "07_cd":
-                cd_gates, cd_evidence = run_cd_gate(self.repo_root, self.project_cfg)
+                cd_gates, cd_evidence = run_cd_gate(exec_root, self.project_cfg)
                 gates.extend(cd_gates)
                 output["cd_evidence"] = cd_evidence
 
@@ -203,6 +273,8 @@ class PortableL5Pipeline:
 
         report = {
             "branch": created_branch,
+            "exec_root": str(exec_root),
+            "merge_danger": merge_danger,
             "packs": self.packs,
             "ledger": ledger.to_dict(),
             "stages": [r.to_dict() for r in results],

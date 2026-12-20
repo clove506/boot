@@ -28,6 +28,9 @@ jobs:
       - name: Install portable ai-harness CLI
         run: pip install -e ./ai-harness
 
+      - name: Run Anti-Drift Doc & Module Audit Gate
+        run: ai-harness --repo payment-service doc-audit
+
       - name: Run 7-Stage L5 Pipeline (Zero-Intrusion on payment-service)
         run: |
           ai-harness --repo payment-service run \

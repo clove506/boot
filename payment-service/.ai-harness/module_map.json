@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "project_name": "payment-service",
+  "module_count": 12,
+  "modules": [
+    {
+      "path": "src/main/java/com/payment/boot/PaymentBootApplication.java",
+      "package": "com.payment.boot",
+      "symbol": "PaymentBootApplication",
+      "kind": "class"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/controller/FaultInjectionController.java",
+      "package": "com.payment.boot.controller",
+      "symbol": "FaultInjectionController",
+      "kind": "class"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/controller/PaymentController.java",
+      "package": "com.payment.boot.controller",
+      "symbol": "PaymentController",
+      "kind": "class"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/domain/LedgerEntry.java",
+      "package": "com.payment.boot.domain",
+      "symbol": "LedgerEntry",
+      "kind": "record"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/domain/PaymentOrder.java",
+      "package": "com.payment.boot.domain",
+      "symbol": "PaymentOrder",
+      "kind": "class"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/domain/PaymentRequest.java",
+      "package": "com.payment.boot.domain",
+      "symbol": "PaymentRequest",
+      "kind": "record"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/domain/PaymentResponse.java",
+      "package": "com.payment.boot.domain",
+      "symbol": "PaymentResponse",
+      "kind": "record"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/domain/PaymentStatus.java",
+      "package": "com.payment.boot.domain",
+      "symbol": "PaymentStatus",
+      "kind": "enum"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/service/ChannelGateway.java",
+      "package": "com.payment.boot.service",
+      "symbol": "ChannelGateway",
+      "kind": "interface"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/service/ChannelRateLimiter.java",
+      "package": "com.payment.boot.service",
+      "symbol": "ChannelRateLimiter",
+      "kind": "class"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/service/PaymentOrderService.java",
+      "package": "com.payment.boot.service",
+      "symbol": "PaymentOrderService",
+      "kind": "class"
+    },
+    {
+      "path": "src/main/java/com/payment/boot/service/SimulatedChannelGateway.java",
+      "package": "com.payment.boot.service",
+      "symbol": "SimulatedChannelGateway",
+      "kind": "class"
+    }
+  ]
+}

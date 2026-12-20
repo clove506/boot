@@ -6,11 +6,12 @@ import sys
 from pathlib import Path
 
 from ai_harness.bench import build_runner, run_benchmark
-from ai_harness.config import get_personal_packs_dir
+from ai_harness.config import get_personal_packs_dir, load_project_config
 from ai_harness.detector import detect_java_project, write_project_config
 from ai_harness.distiller import distill_incident_to_eval
 from ai_harness.eval_runner import run_layered_evals
 from ai_harness.pipeline import PortableL5Pipeline
+from ai_harness.verifiers.governance_gate import run_doc_and_module_audit
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--cli-cmd", default=None, help="Custom CLI command for CLI runner")
     p_run.add_argument("--auto-approve-cd", action="store_true", help="Approve Stage 07 CD automatically")
     p_run.add_argument("--branch-isolate", action="store_true", help="Create isolated git branch before Stage 04")
+    p_run.add_argument("--worktree-isolate", action="store_true", help="Create isolated git worktree for parallel multi-agent execution")
 
     # 3. eval
     p_eval = sub.add_parser("eval", help="Run 3-layer Eval benchmark suite")
@@ -51,7 +53,11 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--runners", default="offline", help="Comma-separated runner names (e.g. offline,codex,claude)")
     p_bench.add_argument("--req", default=None, help="Optional requirement JSON to also measure FPY & tokens")
 
-    # 6. metrics
+    # 6. doc-audit
+    p_audit = sub.add_parser("doc-audit", help="Audit module_map.json freshness and markdown doc links for drift")
+    p_audit.add_argument("--fix", action="store_true", help="Regenerate .ai-harness/module_map.json to match source tree")
+
+    # 7. metrics
     sub.add_parser("metrics", help="Show cumulative cost & human intervention ledger")
 
     args = parser.parse_args(argv)
@@ -72,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             runner=runner,
             auto_approve_cd=args.auto_approve_cd,
             branch_isolate=args.branch_isolate,
+            worktree_isolate=args.worktree_isolate,
         )
         req_path = Path(args.req)
         if not req_path.is_absolute():
@@ -79,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         report = pipeline.run(req_path)
         ledger = report["ledger"]
         print(f"=== AI-HARNESS {ledger['overall_status']} [{ledger['project_name']}] ({ledger['run_id']}) ===")
-        print(f"Packs: {report['packs']} | Runner: {ledger['runner']}")
+        print(f"Packs: {report['packs']} | Runner: {ledger['runner']} | Merge Danger: {report.get('merge_danger', 'UNKNOWN')}")
         for st in report["stages"]:
             print(f"  [{st['status']}] {st['stage_id']} ({st['stage_name']}) - {st['duration_ms']}ms | {st['summary']}")
         print(
@@ -150,6 +157,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"fpy={r['fpy']} | tokens={r['tokens']} | {r['duration_ms']}ms | {r['status']}"
             )
         return 0
+
+    if args.command == "doc-audit":
+        cfg = load_project_config(repo_root)
+        gates, audit_report = run_doc_and_module_audit(repo_root, cfg, fix=args.fix)
+        all_ok = all(g.passed for g in gates)
+        print(f"=== DOC & MODULE AUDIT: {'PASSED' if all_ok else 'FAILED'} ===")
+        for g in gates:
+            print(f"  [{'PASS' if g.passed else 'FAIL'}] {g.name} | {g.detail}")
+        return 0 if all_ok else 1
 
     if args.command == "metrics":
         ledger_file = repo_root / ".ai-harness/runs/cost_ledger.jsonl"

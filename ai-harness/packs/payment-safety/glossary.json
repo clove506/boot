@@ -1,0 +1,37 @@
+{
+  "version": "1.0",
+  "pack": "payment-safety",
+  "description": "Canonical Ubiquitous Language for international payment engineering. Stages 01-03 must use these exact terms and avoid ambiguous conflation.",
+  "terms": {
+    "payment_order": {
+      "canonical": "PaymentOrder",
+      "definition": "Merchant-initiated payment instruction tracked by unique orderId and idempotencyKey.",
+      "avoid_aliases": ["pay_bill", "trade_slip"]
+    },
+    "refund": {
+      "canonical": "Refund",
+      "definition": "Merchant-initiated return of funds on an already SUCCEEDED order (creates REFUND_CREDIT ledger entry).",
+      "avoid_aliases": ["chargeback", "dispute_return"]
+    },
+    "reversal": {
+      "canonical": "Reversal",
+      "definition": "Voiding or canceling an in-flight/authorized transaction before final settlement.",
+      "avoid_aliases": ["refund_before_capture"]
+    },
+    "chargeback": {
+      "canonical": "Chargeback",
+      "definition": "Issuer/cardholder-initiated forced debit dispute via card network, distinct from merchant Refund.",
+      "avoid_aliases": ["merchant_refund"]
+    },
+    "unknown_timeout": {
+      "canonical": "UNKNOWN_TIMEOUT",
+      "definition": "Indeterminate channel result after timeout; MUST be reconciled asynchronously and NEVER blindly retried.",
+      "avoid_aliases": ["failed_retry_now", "safe_to_retry"]
+    },
+    "idempotency_key": {
+      "canonical": "idempotencyKey",
+      "definition": "Client-provided unique key guaranteeing at-most-once channel debit for identical payload.",
+      "avoid_aliases": ["request_nonce_optional"]
+    }
+  }
+}
