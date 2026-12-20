@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agent Autoloop · AI Coding 生产看板</title>
+  <title>Agent Autoloop · 研发自动化工作台</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     @keyframes dashMove { to { stroke-dashoffset: -28; } }
@@ -11,125 +11,200 @@
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-4px); }
     }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.25); }
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.7; }
+      70% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
     }
     .flow-dash { stroke-dasharray: 6 6; animation: dashMove 1.6s linear infinite; }
     .flow-dash-slow { stroke-dasharray: 5 7; animation: dashMove 2.8s linear infinite; }
     .float-soft { animation: floatSoft 3s ease-in-out infinite; }
-    .pulse-dot { transform-box: fill-box; transform-origin: center; animation: pulseDot 1.8s ease-in-out infinite; }
-    .iso-node { cursor: pointer; transition: filter 0.18s ease; }
-    .iso-node:hover { filter: brightness(1.06) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.14)); }
-    .iso-node.selected { filter: drop-shadow(0 0 8px var(--primary)); }
+    .live-ring::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: currentColor;
+      animation: pulseRing 2s ease-out infinite;
+    }
+    .iso-node { cursor: pointer; transition: filter 0.16s ease; }
+    .iso-node:hover { filter: brightness(1.05) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.12)); }
+    .iso-node.selected { filter: drop-shadow(0 0 7px var(--primary)); }
     .diff-add { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
     .diff-del { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); }
+    .kbd {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1.25rem; height: 1.25rem; padding: 0 0.3rem;
+      border-radius: 0.3rem; font-family: ui-monospace, monospace; font-size: 11px;
+      background: var(--background); border: 1px solid var(--border); color: var(--muted-foreground);
+    }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
-  <!-- Top Bar -->
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex flex-col">
+  <!-- Header -->
   <header class="sticky top-0 z-30 bg-[var(--background)]/92 backdrop-blur border-b border-[var(--border)]">
-    <div class="max-w-[1520px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <div class="max-w-[1560px] mx-auto px-4 sm:px-6 h-13 py-2 flex items-center justify-between gap-3">
+      <!-- Brand + Live Health -->
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center shrink-0">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="w-7 h-7 rounded-lg bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center shrink-0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/>
           </svg>
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm font-semibold tracking-tight truncate">Agent Autoloop</h1>
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] shrink-0">
-              <span id="modeDot" class="w-1.5 h-1.5 rounded-full bg-[var(--success)]"></span>
-              <span id="modeText">演示模式</span>
-            </span>
-          </div>
-          <p class="hidden sm:block text-xs text-[var(--muted-foreground)] truncate">
-            「待拍板」与「交付回执」自动推送大象 IM · 事实序号 <span id="seqText" class="font-mono tabular-nums text-[var(--foreground)]">#64</span>
-          </p>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-sm font-semibold tracking-tight truncate">Agent Autoloop</span>
+          <button id="connBadge" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/50 transition shrink-0" title="管理中台连接">
+            <span id="connDot" class="relative w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+            <span id="connText" class="text-[var(--muted-foreground)]">未连接</span>
+            <span id="seqPill" class="hidden font-mono text-[var(--foreground)]"></span>
+          </button>
         </div>
       </div>
 
-      <!-- View Tabs -->
+      <!-- Primary Navigation -->
       <nav class="hidden md:flex items-center bg-[var(--card)] border border-[var(--border)] rounded-lg p-0.5 text-xs">
-        <button data-view="all" class="view-tab px-3 py-1.5 rounded-md font-medium transition">总览</button>
-        <button data-view="flow" class="view-tab px-3 py-1.5 rounded-md font-medium transition">全局流程</button>
-        <button data-view="board" class="view-tab px-3 py-1.5 rounded-md font-medium transition">任务看板</button>
+        <button data-tab="board" class="nav-tab px-3 py-1.5 rounded-md font-medium transition">总览看板</button>
+        <button data-tab="inbox" class="nav-tab px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5">
+          <span>待我处理</span>
+          <span id="navPendingBadge" class="hidden px-1.5 py-0 rounded-full text-xs font-mono bg-[var(--error)] text-[#ffffff]">0</span>
+        </button>
+        <button data-tab="flow" class="nav-tab px-3 py-1.5 rounded-md font-medium transition">全局流程</button>
+        <button data-tab="ops" class="nav-tab px-3 py-1.5 rounded-md font-medium transition">规则与健康</button>
       </nav>
 
-      <!-- Actions -->
+      <!-- Right Controls -->
       <div class="flex items-center gap-2 shrink-0">
-        <button id="imLogBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 transition flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-[var(--primary)]"></span>
-          <span>大象 IM</span>
-          <span id="imCountBadge" class="font-mono text-[var(--muted-foreground)]">0</span>
+        <button id="cmdBtn" class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] transition">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>快速跳转</span>
+          <span class="kbd">⌘K</span>
         </button>
-        <button id="simulateBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 transition flex items-center gap-1.5">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span class="hidden sm:inline">模拟事件</span>
+        <button id="notifyToggle" class="p-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] transition" title="开启桌面通知提醒">
+          <svg id="notifyIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
         </button>
-        <button id="connectBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-          连接中台
+        <button id="settingsBtn" class="p-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] transition" title="中台连接设置">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </div>
     </div>
 
-    <!-- Mobile Tabs -->
+    <!-- Mobile Nav -->
     <div class="md:hidden px-4 pb-2 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-      <button data-view="all" class="view-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)] transition">总览</button>
-      <button data-view="flow" class="view-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)] transition">全局流程</button>
-      <button data-view="board" class="view-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)] transition">任务看板</button>
+      <button data-tab="board" class="nav-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)]">总览看板</button>
+      <button data-tab="inbox" class="nav-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)]">待我处理</button>
+      <button data-tab="flow" class="nav-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)]">全局流程</button>
+      <button data-tab="ops" class="nav-tab px-3 py-1 rounded-md text-xs font-medium border border-[var(--border)]">规则与健康</button>
     </div>
   </header>
 
-  <main class="max-w-[1520px] mx-auto px-4 sm:px-6 py-4 space-y-4">
-    <!-- Actionable Inbox Bar (high efficiency triage!) -->
-    <section id="inboxBar" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2.5 text-xs">
-        <span class="font-semibold text-[var(--foreground)]">待我处理</span>
-        <button id="quickAskBtn" class="px-2.5 py-1 rounded-full bg-[var(--warning)]/14 border border-[var(--warning)]/40 text-[var(--warning)] font-medium hover:opacity-85 transition">
-          待拍板 <span id="quickAskCount" class="font-mono ml-0.5">0</span>
-        </button>
-        <button id="quickReceiptBtn" class="px-2.5 py-1 rounded-full bg-[var(--error)]/12 border border-[var(--error)]/40 text-[var(--error)] font-medium hover:opacity-85 transition">
-          交付回执 <span id="quickReceiptCount" class="font-mono ml-0.5">0</span>
-        </button>
-        <span class="hidden sm:inline text-[var(--muted-foreground)]">· 快捷键：<kbd class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono">/</kbd> 搜索，<kbd class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono">Esc</kbd> 关闭抽屉</span>
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-4 space-y-4">
+    <!-- Offline / Reconnecting Banner (shown ONLY in production disconnect) -->
+    <div id="offlineBanner" class="hidden rounded-xl border border-[var(--warning)]/45 bg-[var(--warning)]/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+        <span id="offlineMsg" class="text-[var(--foreground)]">与中台连接已断开，正在尝试自动重连…</span>
       </div>
-      <button id="startTriageBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--foreground)] text-[var(--background)] hover:opacity-90 transition shrink-0">
-        连续审批 →
-      </button>
-    </section>
+      <button id="retryConnBtn" class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-medium transition">立即重连</button>
+    </div>
 
-    <!-- Filters & Search -->
-    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs text-[var(--muted-foreground)] mr-1">项目 (tags)</span>
-        <div id="tagFilters" class="flex flex-wrap items-center gap-1.5"></div>
+    <!-- First-Time Production Onboarding (shown when disconnected and no preview active) -->
+    <section id="connectHero" class="hidden max-w-2xl mx-auto my-8 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 space-y-6">
+      <div class="space-y-1.5">
+        <h2 class="text-base font-semibold tracking-tight">连接你的 Agent Autoloop 中台</h2>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          这是正式生产工作台，直接订阅中台 <code class="font-mono text-[var(--foreground)]">GET /v1/stream</code> 实时事件流，并执行真实审批、结案、取消与规则启停操作。密钥仅保存在当前浏览器会话（<code class="font-mono">sessionStorage</code>）中。
+        </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex-1 sm:flex-none">
-          <input id="searchInput" type="text" placeholder="搜索 lane / PR / 标题…" class="w-full sm:w-56 pl-8 pr-3 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
-          <svg class="absolute left-2.5 top-2 text-[var(--muted-foreground)]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <form id="heroConnectForm" class="space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label class="block font-medium">中台地址（或同源代理地址）</label>
+            <input id="heroUrl" type="text" placeholder="留空则使用同源代理" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] font-mono" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block font-medium">本人密钥 (Owner Bearer Key)</label>
+            <input id="heroKey" type="password" placeholder="agent-autoloop key new owner board" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] font-mono" />
+          </div>
         </div>
-        <button id="groupToggle" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 transition text-[var(--muted-foreground)]">
-          视图：六列泳道
-        </button>
+        <p id="heroError" class="hidden text-[var(--error)] bg-[var(--error)]/10 border border-[var(--error)]/30 rounded-lg px-3 py-2"></p>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button type="submit" class="px-5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition">
+            连接生产中台
+          </button>
+          <button type="button" id="previewBtn" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline underline-offset-4 transition">
+            暂未启动中台？先查看界面布局样例
+          </button>
+        </div>
+      </form>
+
+      <div class="pt-4 border-t border-[var(--border)] space-y-2 text-xs">
+        <div class="font-medium text-[var(--muted-foreground)]">推荐无 CORS 启动方式（内网本机）</div>
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-2.5 font-mono flex items-center justify-between gap-2">
+          <span class="truncate">agent-autoloop key new owner board &amp;&amp; node board/server.mjs</span>
+          <button data-copy="agent-autoloop key new owner board && node board/server.mjs" class="copy-btn px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] shrink-0">复制</button>
+        </div>
       </div>
     </section>
 
-    <!-- 6-Stage Clickable KPI Strip -->
-    <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></section>
+    <!-- Preview Mode Subtle Bar (only if user explicitly chose preview) -->
+    <div id="previewBanner" class="hidden rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <span class="text-[var(--muted-foreground)]">当前正在查看<strong class="text-[var(--foreground)] mx-1">界面布局样例</strong>（未连接真实中台，操作不会影响线上数据）。</span>
+      <button id="exitPreviewBtn" class="text-[var(--primary)] font-medium hover:underline">连接生产中台 →</button>
+    </div>
 
-    <!-- Section 1: Global Isometric Interactive Flowchart -->
-    <section id="flowSection" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden">
-      <div class="px-4 sm:px-5 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+    <!-- TAB 1: Overview Board -->
+    <section id="tabBoard" class="hidden space-y-4">
+      <!-- Top Filter Strip -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" id="tagFilters"></div>
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-sm font-semibold">全局交互流程图</h2>
-          <span class="text-xs text-[var(--muted-foreground)]">「待拍板」与「交付回执」独立成关，两者命中时均自动推送 <strong class="text-[var(--foreground)]">大象 IM</strong></span>
+          <div class="relative flex-1 sm:flex-none">
+            <input id="searchInput" type="text" placeholder="搜索 lane / 标题 / PR / Agent…" class="w-full sm:w-60 pl-8 pr-3 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+            <svg class="absolute left-2.5 top-2 text-[var(--muted-foreground)]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
+          <button id="groupToggle" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] transition">
+            六列泳道
+          </button>
+          <button id="refreshBtn" class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] transition" title="刷新快照">
+            刷新
+          </button>
+        </div>
+      </div>
+
+      <!-- Clickable 6-Stage KPI Strip -->
+      <div id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+
+      <!-- 6-Column Production Kanban (or lane groups) -->
+      <div id="boardContainer"></div>
+    </section>
+
+    <!-- TAB 2: High-Efficiency Split-Pane Triage Inbox (Linear Style!) -->
+    <section id="tabInbox" class="hidden">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
+        <!-- Left List -->
+        <div class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[var(--border)] flex flex-col">
+          <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between text-xs">
+            <span class="font-semibold">待我处理队列</span>
+            <span class="text-[var(--muted-foreground)]"><span class="kbd">J</span> / <span class="kbd">K</span> 切换</span>
+          </div>
+          <div id="inboxList" class="flex-1 overflow-y-auto divide-y divide-[var(--border)]"></div>
+        </div>
+        <!-- Right Detail -->
+        <div id="inboxDetail" class="lg:col-span-8 p-5 sm:p-6 overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Global Isometric Interactive Flowchart -->
+    <section id="tabFlow" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold">全局实时流程图</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">4 类事件源归一化入站 · 待拍板与交付回执独立成关并推送大象 IM</p>
         </div>
         <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
           <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-0.5 rounded bg-[var(--primary)]"></span>事件/大象推送</span>
@@ -138,130 +213,92 @@
           <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-0.5 rounded bg-[var(--success)]"></span>发布闭环</span>
         </div>
       </div>
-
-      <div class="relative bg-[var(--background)]/40 overflow-x-auto">
-        <svg id="isoSvg" viewBox="0 0 1240 485" class="w-full min-w-[880px] h-auto block select-none" role="img" aria-label="Agent Autoloop 等轴测全局交互流程图（含待拍板、交付回执与大象 IM 推送）"></svg>
+      <div class="bg-[var(--background)]/40 overflow-x-auto">
+        <svg id="isoSvg" viewBox="0 0 1240 485" class="w-full min-w-[880px] h-auto block select-none" role="img" aria-label="Agent Autoloop 等轴测全局实时流程图"></svg>
       </div>
-
-      <div id="nodeInspector" class="px-4 sm:px-5 py-2.5 border-t border-[var(--border)] bg-[var(--card)] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="px-5 py-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2.5 min-w-0">
           <span id="inspectorBadge" class="px-2 py-0.5 rounded-md font-medium bg-[var(--primary)]/15 text-[var(--primary)] shrink-0">中台内核</span>
-          <span id="inspectorText" class="text-[var(--muted-foreground)] truncate">点击任意节点筛选下方看板；点击「待拍板」或「交付回执」上的数字警报可直接打开对应审批抽屉。</span>
+          <span id="inspectorText" class="text-[var(--muted-foreground)] truncate">点击节点查看说明，点击红色/琥珀色数字警报直接跳到「待我处理」。</span>
         </div>
-        <button id="clearNodeFilter" class="hidden px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)]/50 text-[var(--foreground)] transition">清除筛选</button>
       </div>
     </section>
 
-    <!-- Section 2: 6-Stage Production Board -->
-    <section id="boardSection" class="space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <h2 class="text-sm font-semibold">需求 / Bug 跟进看板</h2>
-          <span id="boardCount" class="text-xs text-[var(--muted-foreground)]"></span>
+    <!-- TAB 4: Rules, Agents, Channels & Spending Health -->
+    <section id="tabOps" class="hidden space-y-4">
+      <div id="spendingStrip" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Agent 状态与限流</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">来源 /v1/state</span>
+          </div>
+          <div id="agentsHealthList" class="space-y-2 text-xs"></div>
         </div>
-        <div id="activeFilterNotice" class="hidden flex items-center gap-2 text-xs">
-          <span class="text-[var(--muted-foreground)]">当前筛选：</span>
-          <span id="activeFilterPill" class="px-2 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] font-medium"></span>
-          <button id="resetAllFilters" class="underline text-[var(--muted-foreground)] hover:text-[var(--foreground)]">重置</button>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">大象 IM 与通知通道</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">投递失败会红标告警</span>
+          </div>
+          <div id="channelsHealthList" class="space-y-2 text-xs"></div>
         </div>
       </div>
-
-      <div id="boardContainer"></div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold">规则调度与控制</h3>
+          <span class="text-xs text-[var(--muted-foreground)]">支持暂停 / 恢复 / 立即运行一轮</span>
+        </div>
+        <div id="rulesControlList" class="divide-y divide-[var(--border)] text-xs"></div>
+      </div>
     </section>
   </main>
 
-  <!-- Slide-over Drawer: Task Details / 待拍板 / 交付回执 (PR + Test Report + Expandable Diff) / Why Timeline -->
+  <!-- Slide-over Drawer (for clicking any card on the overview board) -->
   <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-black/35 backdrop-blur-[1px] hidden opacity-0 transition-opacity duration-200"></div>
-  <aside id="whyDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-xl bg-[var(--card)] border-l border-[var(--border)] shadow-2xl translate-x-full transition-transform duration-200 flex flex-col">
+  <aside id="detailDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-2xl bg-[var(--card)] border-l border-[var(--border)] shadow-2xl translate-x-full transition-transform duration-200 flex flex-col">
     <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-1.5 mb-1">
-          <span id="drawerRunBadge" class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">第 1 轮</span>
-          <span id="drawerLaneBadge" class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--primary)]/12 text-[var(--primary)]"></span>
-          <span id="drawerStageBadge" class="text-xs px-2 py-0.5 rounded font-medium"></span>
-          <span id="drawerImBadge" class="hidden text-xs px-2 py-0.5 rounded bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/25"></span>
-        </div>
-        <h3 id="drawerTitle" class="text-sm font-semibold leading-snug"></h3>
-      </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <button id="nextPendingBtn" class="hidden px-2 py-1 rounded-md text-xs border border-[var(--border)] hover:border-[var(--primary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition" title="跳到下一条待处理">
-          下一条 →
-        </button>
-        <button id="closeDrawer" class="p-1.5 rounded-lg hover:bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition" aria-label="关闭">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-      <div id="drawerMeta" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
-
-      <!-- Pending Decision (待拍板) Box -->
-      <div id="drawerAskBox" class="hidden"></div>
-
-      <!-- Delivery Receipt (交付回执) Box: PR Link + Test Report + Expandable Diff + Risk/Rollback -->
-      <div id="drawerReceiptBox" class="hidden"></div>
-
-      <!-- Verifying Box -->
-      <div id="drawerVerifyBox" class="hidden"></div>
-
-      <!-- Summary -->
-      <div class="space-y-1.5">
-        <h4 class="text-xs font-medium text-[var(--muted-foreground)]">当前结论</h4>
-        <p id="drawerSummary" class="text-xs leading-relaxed bg-[var(--background)] border border-[var(--border)] rounded-lg p-3"></p>
-      </div>
-
-      <!-- Why Timeline -->
-      <div class="space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h4 class="text-xs font-medium text-[var(--muted-foreground)]">why 时间线（事件溯源事实日志）</h4>
-          <span class="text-xs font-mono text-[var(--muted-foreground)]" id="drawerSeqRange"></span>
-        </div>
-        <div id="drawerTimeline" class="space-y-0"></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Slide-over Drawer: 大象 IM 推送日志 -->
-  <aside id="imDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-[var(--card)] border-l border-[var(--border)] shadow-2xl translate-x-full transition-transform duration-200 flex flex-col">
-    <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2">
-      <div>
-        <h3 class="text-sm font-semibold">大象 IM 推送记录</h3>
-        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">仅在「待拍板」与「交付回执」触发推送，平时静默</p>
-      </div>
-      <button id="closeImDrawer" class="p-1.5 rounded-lg hover:bg-[var(--background)] text-[var(--muted-foreground)]">
+      <div id="drawerHeader" class="min-w-0"></div>
+      <button id="closeDrawer" class="p-1.5 rounded-lg hover:bg-[var(--background)] text-[var(--muted-foreground)]" aria-label="关闭">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
-    <div id="imLogList" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs"></div>
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
   </aside>
 
-  <!-- Connect Real Hub Modal -->
-  <div id="connectModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-[1px]">
+  <!-- ⌘K Command Palette -->
+  <div id="cmdModal" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] p-4 bg-black/45 backdrop-blur-[1px]">
+    <div class="w-full max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex items-center gap-2.5">
+        <svg class="text-[var(--muted-foreground)] shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="cmdInput" type="text" placeholder="搜索需求、跳转视图、执行操作…" class="w-full bg-transparent text-sm focus:outline-none placeholder:text-[var(--placeholder)]" />
+        <span class="kbd">Esc</span>
+      </div>
+      <div id="cmdList" class="max-h-80 overflow-y-auto p-2 space-y-0.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Connection Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[1px]">
     <div class="w-full max-w-md bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden">
       <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
-        <h3 class="text-sm font-semibold">连接真实 Agent Autoloop 中台</h3>
-        <button id="closeConnect" class="p-1 rounded-lg hover:bg-[var(--background)] text-[var(--muted-foreground)]">
+        <h3 class="text-sm font-semibold">中台连接设置</h3>
+        <button id="closeSettings" class="p-1 rounded-lg hover:bg-[var(--background)] text-[var(--muted-foreground)]">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <form id="connectForm" class="p-5 space-y-4 text-xs">
-        <p class="text-[var(--muted-foreground)] leading-relaxed">
-          通过 <code class="font-mono text-[var(--foreground)]">GET /v1/state</code> 和
-          <code class="font-mono text-[var(--foreground)]">POST /v1/cards/:id/answer</code> 连接本地中台；大象 IM 通道作为独立 <code class="font-mono text-[var(--foreground)]">channel.ts</code> 插件挂载。
-        </p>
+      <form id="settingsForm" class="p-5 space-y-4 text-xs">
         <div class="space-y-1.5">
-          <label class="block font-medium">中台地址 (Hub URL)</label>
-          <input id="hubUrlInput" type="url" placeholder="http://127.0.0.1:8787" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] font-mono" />
+          <label class="block font-medium">Hub URL（留空使用当前同源代理）</label>
+          <input id="setUrl" type="text" placeholder="http://127.0.0.1:8787" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono focus:outline-none focus:border-[var(--primary)]" />
         </div>
         <div class="space-y-1.5">
-          <label class="block font-medium">本人密钥 (Owner Bearer Key)</label>
-          <input id="hubKeyInput" type="password" placeholder="agent-autoloop key list 查看" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] font-mono" />
+          <label class="block font-medium">Owner Bearer Key</label>
+          <input id="setKey" type="password" placeholder="保存于 sessionStorage" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono focus:outline-none focus:border-[var(--primary)]" />
         </div>
-        <p id="connectError" class="hidden text-[var(--error)] bg-[var(--error)]/10 border border-[var(--error)]/30 rounded-lg px-3 py-2"></p>
+        <p id="setError" class="hidden text-[var(--error)] bg-[var(--error)]/10 border border-[var(--error)]/30 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-between pt-1">
-          <button type="button" id="useDemoBtn" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--background)] transition">切回演示数据</button>
-          <button type="submit" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition">连接并同步</button>
+          <button type="button" id="disconnectBtn" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--error)] hover:text-[var(--error)] transition">断开连接</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition">保存并连接</button>
         </div>
       </form>
     </div>
@@ -272,1350 +309,973 @@
 
   <script>
     // =========================================================================
-    // 1. 6-Stage Production Pipeline & Demo Data
+    // 1. Constants & State
     // =========================================================================
     const COLUMNS = [
-      { id: "queued",    label: "排队",       tone: "var(--muted-foreground)", short: "等待槽位" },
-      { id: "active",    label: "处理中",     tone: "var(--primary)",          short: "worktree 编码" },
-      { id: "ask",       label: "待拍板",     tone: "var(--warning)",          short: "推送大象 IM" },
-      { id: "receipt",   label: "交付回执",   tone: "var(--error)",            short: "审 PR/报告/Diff" },
-      { id: "verifying", label: "发布核对中", tone: "var(--chart-5, var(--primary))", short: "Merge/验 SHA" },
-      { id: "done",      label: "已交付",     tone: "var(--success)",          short: "四态闭环" },
+      { id: "queued",    label: "排队",       tone: "var(--muted-foreground)" },
+      { id: "active",    label: "处理中",     tone: "var(--primary)" },
+      { id: "ask",       label: "待拍板",     tone: "var(--warning)" },
+      { id: "receipt",   label: "交付回执",   tone: "var(--error)" },
+      { id: "verifying", label: "发布核对中", tone: "var(--chart-5, var(--primary))" },
+      { id: "done",      label: "已交付",     tone: "var(--success)" },
     ];
 
-    const DEMO_ITEMS = [
+    const SAMPLE_ITEMS = [
       {
         id: 301, runId: 61, status: "ask", kind: "Bug", tags: ["api-core"], lane: "api-core#224",
-        rule: "处理线上告警", agent: "Claude Code", agentKey: "claude",
+        rule: "Bugs列表自动跟进", agent: "Claude Code", agentKey: "claude",
         sourceKey: "bugs", sourceName: "Bugs 列表",
-        title: "订单退款接口偶发死锁，两种修法涉及不同锁粒度",
-        summary: "已定位到 MySQL InnoDB 间隙锁竞争。方案涉及核心账务事务语义变更，命中 askFirst 红线，已自动推送大象 IM 等待你拍板后再写代码。",
-        tokens: "12.6k", cost: "$0.06", updatedAt: "1 分钟前", hops: 1,
-        imPushed: { channel: "大象 IM", at: "12:04:18", msgId: "xm_98241" },
-        ask: {
-          cardId: 31,
-          reason: "涉及核心账务事务与数据库锁策略（askFirst：改产品/数据语义）",
-          question: "选择哪种修复方案继续执行？",
-          options: [
-            "按主键排序加悲观锁（改动小，兼容现有事务）",
-            "拆出退款异步队列（吞吐更高，需新增状态字段）",
-            "先只加慢事务监控，暂不改逻辑"
-          ],
+        title: "订单退款接口偶发死锁，需选定锁策略",
+        summary: "已定位到 InnoDB 间隙锁竞争。方案涉及核心账务事务语义变更，已推送大象 IM 等待你拍板后再写代码。",
+        tokens: "12.6k", cost: "$0.06", updatedAt: "2 分钟前", hops: 1,
+        card: {
+          id: 31, kind: "ask", title: "选择哪种修复方案继续执行？",
+          text: "涉及核心账务事务与数据库锁策略（askFirst：改表/数据语义）。\n参考分析：https://wiki.internal.example.com/pay/deadlock-224",
+          options: ["按主键排序加悲观锁（改动小，兼容现有事务）", "拆出退款异步队列（吞吐更高，需新增状态字段）", "先加慢事务监控，暂不改逻辑"],
           recommend: 0,
-          about: "选定后在 wt-224 实施修改并补并发死锁单测，完成后提交交付回执。"
         },
+        imDelivered: true,
         timeline: [
           { seq: 58, at: "12:03:02", kind: "event", text: "触发事件：Bugs 列表 · bug.new · api-core#224" },
-          { seq: 59, at: "12:03:05", kind: "claim", text: "mac-mini 领取（Claude Code · 排查模式）" },
-          { seq: 60, at: "12:04:15", kind: "ask",   text: "命中红线：发起「待拍板」#31 — 进程已退出挂起（零消耗）" },
-          { seq: 61, at: "12:04:18", kind: "im",    text: "已推送大象 IM（xm_98241）→ @研发负责人" },
-        ]
+          { seq: 59, at: "12:03:05", kind: "claim", text: "mac-mini 领取（Claude Code）" },
+          { seq: 60, at: "12:04:15", kind: "ask",   text: "发起「待拍板」#31 — 进程挂起零消耗，已推送大象 IM" },
+        ],
       },
       {
         id: 302, runId: 62, status: "receipt", kind: "Bug", tags: ["api-core"], lane: "api-core#218",
-        rule: "处理线上告警", agent: "Claude Code", agentKey: "claude",
+        rule: "Bugs列表自动跟进", agent: "Claude Code", agentKey: "claude",
         sourceKey: "bugs", sourceName: "Bugs 列表",
-        title: "支付回调并发重复扣款修复",
-        summary: "已完成幂等键校验与 20 并发压测，CI 全绿。请审阅 PR 链接、测试报告与 Diff 后拍板 Merge 与上线。",
-        tokens: "32.4k", cost: "$0.16", updatedAt: "4 分钟前", hops: 2,
-        imPushed: { channel: "大象 IM", at: "11:58:06", msgId: "xm_98229" },
+        title: "支付回调并发重复扣款修复（3 仓库联动）",
+        summary: "已完成幂等键校验与 20 并发压测，CI 全绿。涉及线上数据库唯一索引变更，请核对 PR、测试报告、Wiki 与上线 SOP。",
+        tokens: "32.4k", cost: "$0.16", updatedAt: "5 分钟前", hops: 2,
+        card: {
+          id: 28, kind: "ask", title: "交付回执：支付回调幂等修复（3 仓库 PR）",
+          text: "已跑通并发单测与 CI，请核对上线 SOP 后拍板。",
+          options: ["批准 Merge 并上线", "仅 Merge 暂不上线", "打回修改"],
+          recommend: 0,
+        },
+        imDelivered: true,
         receipt: {
-          cardId: 28,
-          prNumber: "PR #219",
-          prUrl: "https://github.com/your-org/api-core/pull/219",
-          branch: "fix/pay-idempotency → main",
           isLargeChange: true,
           diffStat: "3 仓库 · +412 / -98 · 18 文件",
           detailLinks: [
             { label: "内网 Wiki · 变更评审", url: "https://wiki.internal.example.com/pay/idempotency-fix" },
             { label: "压测报告 (20 并发)", url: "https://wiki.internal.example.com/pay/load-test-219" },
-            { label: "监控大盘 (支付回调)", url: "https://grafana.internal.example.com/d/pay-callback" },
-            { label: "重复数据预检 SQL", url: "https://wiki.internal.example.com/pay/precheck-sql" }
+            { label: "监控大盘", url: "https://grafana.internal.example.com/d/pay-callback" },
           ],
           repoChanges: [
             { repo: "api-core", pr: "PR #219", url: "https://github.com/your-org/api-core/pull/219", stat: "+186 / -42 · 8 文件", ci: "绿", risk: "高", note: "回调幂等主逻辑与并发单测" },
-            { repo: "pay-sdk", pr: "PR #74", url: "https://github.com/your-org/pay-sdk/pull/74", stat: "+148 / -39 · 6 文件", ci: "绿", risk: "中", note: "透传 out_trade_no 幂等头与重试封装" },
-            { repo: "pay-migrations", pr: "PR #31", url: "https://github.com/your-org/pay-migrations/pull/31", stat: "+78 / -17 · 4 文件", ci: "绿", risk: "高", note: "唯一索引迁移 + 回滚脚本 + 预检 SQL" }
+            { repo: "pay-sdk", pr: "PR #74", url: "https://github.com/your-org/pay-sdk/pull/74", stat: "+148 / -39 · 6 文件", ci: "绿", risk: "中", note: "透传 out_trade_no 幂等头" },
+            { repo: "pay-migrations", pr: "PR #31", url: "https://github.com/your-org/pay-migrations/pull/31", stat: "+78 / -17 · 4 文件", ci: "绿", risk: "高", note: "唯一索引迁移与回滚脚本" },
           ],
-          files: [
-            "src/webhook/pay.ts (+41 / -9)  [核心]",
-            "migrations/20261220_pay_unique_idx.sql (+12 / -0)  [核心]",
-            "tests/pay-idempotency.test.ts (+31 / -3)",
-            "其余 15 个文件已折叠，点击上方仓库 PR 全屏 Review"
+          tests: [
+            { cmd: "npm test -- pay-idempotency", detail: "18/18 通过（20 并发压测）", dur: "3.4s" },
+            { cmd: "npm run typecheck && npm run lint", detail: "0 error / 0 warning", dur: "4.1s" },
           ],
+          uncovered: "未在真实支付沙箱回调中验证重试间隔，建议上线后观察 30 分钟。",
           diffPreview: [
             "@@ -42,8 +42,15 @@ export async function handlePayCallback(evt: PayEvent) {",
             "-  const order = await db.orders.findByNo(evt.outTradeNo);",
             "-  if (order.status === 'PAID') return { ok: true };",
-            "-  await db.orders.markPaid(order.id, evt.txnId);",
-            "+  const updated = await db.orders.markPaidIdempotent({",
-            "+    outTradeNo: evt.outTradeNo,",
-            "+    txnId: evt.txnId,",
-            "+    paidAt: evt.paidAt,",
-            "+  });",
+            "+  const updated = await db.orders.markPaidIdempotent({ outTradeNo: evt.outTradeNo, txnId: evt.txnId });",
             "+  if (!updated) return { ok: true, duplicate: true };",
-            "+  await emitPaySucceeded(evt.outTradeNo);",
             "   return { ok: true };",
-            " }"
+            " }",
           ],
-          tests: [
-            { cmd: "npm test -- pay-idempotency", status: "pass", detail: "18/18 通过（20 并发压测）", dur: "3.4s" },
-            { cmd: "npm run typecheck && npm run lint", status: "pass", detail: "0 error / 0 warning", dur: "4.1s" }
-          ],
-          coverage: "变更行覆盖率 96.2%",
-          uncovered: "未在真实支付沙箱回调中验证重试间隔，建议上线后观察 30 分钟。",
-          ciStatus: "4/4 checks passed · 无冲突",
-          reviewStatus: "AI Review 通过（0 阻塞）",
-          risk: "中：新增唯一索引前需确认线上无重复 out_trade_no（已附预检 SQL）。",
-          rollback: "执行 migrations/down_pay_unique_idx.sql 并 git revert merge commit。",
-          nextActions: "Squash Merge PR #219 → 生产部署 → 核对 /healthz SHA → 30 分钟后复查 Sentry",
           sop: {
             isProdChange: true,
-            change: "支付回调接口增加 out_trade_no 幂等更新逻辑，并新增 DB 唯一索引（20261220_pay_unique_idx.sql）。",
-            impact: "核心链路：影响所有支付成功回调（约 120 QPS），不影响下单/查询接口；需先执行重复数据预检。",
-            rollout: "1. 跑只读预检 SQL 确认重复行 = 0 → 2. 执行兼容索引迁移 → 3. 10% 金丝雀发布观察 10 分钟 → 4. 全量推至 100%",
-            monitoring: "核心指标：支付回调 5xx 错误率 (< 0.1%)、P99 延迟 (< 300ms)、重复扣款告警数 (= 0)、DB 锁等待时长；观察窗口：上线后 30 分钟",
-            rollback: "触发条件：5xx > 0.5% 或 P99 > 800ms 持续 3 分钟。操作：回滚至上一镜像版本 → 执行 down_pay_unique_idx.sql；预计恢复耗时 < 2 分钟。"
+            change: "支付回调接口增加 out_trade_no 幂等更新，并新增 DB 唯一索引。",
+            impact: "影响所有支付成功回调（约 120 QPS），不影响下单/查询接口。",
+            rollout: "1. 预检 SQL 确认重复行=0 → 2. 执行索引迁移 → 3. 10% 灰度 10 分钟 → 4. 全量 100%",
+            monitoring: "5xx < 0.1%、P99 < 300ms、重复扣款告警 = 0；观察窗口 30 分钟",
+            rollback: "5xx > 0.5% 持续 3 分钟 → 回滚镜像 + 执行 down_pay_unique_idx.sql（< 2 分钟）",
           },
-          recommend: 0
         },
         timeline: [
           { seq: 41, at: "11:42:08", kind: "event", text: "触发事件：Bugs 列表 · bug.new · api-core#218" },
-          { seq: 44, at: "11:42:10", kind: "claim", text: "mac-mini 领取（Claude Code · worktree: wt-218）" },
-          { seq: 48, at: "11:57:20", kind: "info",  text: "已提 PR #219，CI 全绿（4/4）" },
-          { seq: 51, at: "11:58:02", kind: "receipt", text: "生成「交付回执」#28（PR #219 / 测试报告 / Diff / 回滚）" },
-          { seq: 52, at: "11:58:06", kind: "im",    text: "已推送大象 IM（xm_98229）→ @研发负责人" },
-        ]
-      },
-      {
-        id: 303, runId: 63, status: "receipt", kind: "需求", tags: ["web-app"], lane: "web-app#142",
-        rule: "处理 issue", agent: "Codex", agentKey: "codex",
-        sourceKey: "wiki_table", sourceName: "Wiki 表格",
-        title: "导出报表支持 CSV / Excel 双格式下载",
-        summary: "exceljs 已改为动态 import 懒加载，首屏包体积 +0 KB。请审阅 PR、测试报告与 Diff。",
-        tokens: "24.8k", cost: "$0.11", updatedAt: "9 分钟前", hops: 2,
-        imPushed: { channel: "大象 IM", at: "11:52:41", msgId: "xm_98215" },
-        receipt: {
-          cardId: 29,
-          prNumber: "PR #145",
-          prUrl: "https://github.com/your-org/web-app/pull/145",
-          branch: "feat/export-excel → main",
-          isLargeChange: false,
-          diffStat: "+142 / -23 · 5 文件",
-          detailLinks: [
-            { label: "内网 Wiki · 需求文档", url: "https://wiki.internal.example.com/report/excel-export" },
-            { label: "UI 走查与截图对比", url: "https://wiki.internal.example.com/report/ui-check-145" }
-          ],
-          files: [
-            "src/utils/exportCsv.ts (+38 / -12)",
-            "src/utils/exportExcel.ts (+64 / -0)",
-            "src/components/ReportToolbar.tsx (+19 / -11)",
-            "package.json (+1 / -0)",
-            "tests/export.test.ts (+20 / -0)"
-          ],
-          diffPreview: [
-            "@@ -18,5 +18,10 @@ export async function downloadReport(rows: Row[], fmt: 'csv' | 'xlsx') {",
-            "   if (fmt === 'csv') return exportCsv(rows);",
-            "-  throw new Error('Excel export not supported');",
-            "+  const { exportExcel } = await import('./exportExcel');",
-            "+  return exportExcel(rows);",
-            " }"
-          ],
-          tests: [
-            { cmd: "npm test -- export", status: "pass", detail: "12/12 通过", dur: "2.1s" },
-            { cmd: "npm run build", status: "pass", detail: "首屏 chunk 412KB（预算 500KB）", dur: "6.8s" }
-          ],
-          coverage: "变更行覆盖率 91.5%",
-          uncovered: "未在 Windows WPS 上实机打开生成的 .xlsx 文件。",
-          ciStatus: "3/3 checks passed · 无冲突",
-          reviewStatus: "AI Review 通过（已确认异步分包）",
-          risk: "低：仅新增导出分支，不影响现有查询逻辑。",
-          rollback: "Revert merge commit 即可，无数据变更。",
-          nextActions: "Merge PR #145 → 触发前端发布 → 核对静态资源 build hash",
-          sop: {
-            isProdChange: true,
-            change: "报表工具栏新增 Excel (.xlsx) 导出选项，通过动态 import 懒加载 exceljs，首屏包体积 +0 KB。",
-            impact: "仅影响管理后台报表页的导出操作（日均约 800 次），不涉及后端接口或数据库变更。",
-            rollout: "1. 构建并核对首屏 chunk < 500KB → 2. 发布前端静态资源（保留上一版本 hash）→ 3. 线上抽样下载 CSV/Excel 各 1 份",
-            monitoring: "核心指标：前端 JS 运行时报错率（exceljs 分包加载失败告警）、静态资源 CDN 404 数；观察窗口：上线后 15 分钟",
-            rollback: "触发条件：导出报错率 > 1% 或出现 chunk 404。操作：CDN 入口切回上一版本 build hash；预计恢复耗时 < 1 分钟。"
-          },
-          recommend: 0
-        },
-        timeline: [
-          { seq: 45, at: "11:44:12", kind: "event",   text: "触发事件：Wiki 表格 · task.new · web-app#142" },
-          { seq: 46, at: "11:44:15", kind: "claim",   text: "mac-mini 领取（Codex · worktree: wt-142）" },
-          { seq: 53, at: "11:52:38", kind: "receipt", text: "生成「交付回执」#29（PR #145 / 测试报告 / Diff）" },
-          { seq: 54, at: "11:52:41", kind: "im",      text: "已推送大象 IM（xm_98215）→ @研发负责人" },
-        ]
+          { seq: 48, at: "11:57:20", kind: "info",  text: "已提 3 仓库 PR，CI 全绿" },
+          { seq: 51, at: "11:58:02", kind: "ask",   text: "生成「交付回执」#28，已推送大象 IM" },
+        ],
       },
       {
         id: 304, runId: 64, status: "verifying", kind: "需求", tags: ["api-core"], lane: "api-core#220",
-        rule: "PR 自动交付", agent: "Delivery CI", agentKey: "delivery",
-        sourceKey: "wiki_table", sourceName: "GitHub PR",
+        rule: "Wiki表格需求与Bug", agent: "Delivery CI", agentKey: "delivery",
+        sourceKey: "wiki_table", sourceName: "Wiki 表格",
         title: "补充 /v1/stream 断线重连心跳测试（PR #220）",
-        summary: "已批准 Merge 并上线（SHA: a91c4ef），正在等待部署完成并核对线上 /healthz 版本号。",
-        tokens: "18.5k", cost: "$0.08", updatedAt: "2 分钟前", hops: 3,
-        verify: {
-          sha: "a91c4ef",
-          checks: [
-            { label: "代码态：PR #220 已合并（a91c4ef）", ok: true },
-            { label: "发布态：生产部署流水线运行中…", ok: false },
-            { label: "运行态：线上 /healthz SHA 核对一致", ok: false },
-            { label: "收尾态：关闭原 Issue 并 resolve 卡片", ok: false }
-          ]
-        },
-        timeline: [
-          { seq: 47, at: "11:46:00", kind: "event",  text: "触发事件：GitHub · pull_request.opened · api-core#220" },
-          { seq: 55, at: "11:51:10", kind: "answer", text: "本人批准「交付回执」：批准 Merge 并上线" },
-          { seq: 56, at: "11:51:42", kind: "info",   text: "已 Squash Merge（a91c4ef），进入发布核对中" },
-        ]
+        summary: "已合并（SHA: a91c4ef），正在等待部署并核对线上 /healthz 版本一致。",
+        tokens: "18.5k", cost: "$0.08", updatedAt: "1 分钟前", hops: 3, timeline: [],
       },
       {
         id: 305, runId: 65, status: "active", kind: "Bug", tags: ["web-app"], lane: "web-app#158",
-        rule: "处理 issue", agent: "Claude Code", agentKey: "claude",
-        sourceKey: "wiki_table", sourceName: "Wiki 表格",
+        rule: "大象待办需求与Bug", agent: "Claude Code", agentKey: "claude",
+        sourceKey: "daxiang_todo", sourceName: "大象 IM 待办",
         title: "修复移动端暗黑模式下弹窗文字对比度不足",
-        summary: "正在 worktree wt-158 替换硬编码色值并跑截图回归，通过后将提交「交付回执」。",
-        tokens: "14.1k", cost: "$0.07", updatedAt: "刚刚", hops: 1,
-        timeline: [
-          { seq: 49, at: "11:59:04", kind: "claim", text: "mac-mini 领取（Claude Code · worktree: wt-158）" },
-        ]
+        summary: "正在 worktree wt-158 修改语义变量并跑截图回归。",
+        tokens: "14.1k", cost: "$0.07", updatedAt: "刚刚", hops: 1, timeline: [],
       },
       {
         id: 306, runId: 66, status: "queued", kind: "需求", tags: ["docs"], lane: "docs#74",
-        rule: "定时文档同步", agent: "Codex", agentKey: "codex",
+        rule: "内部Wiki需求与Bug", agent: "Codex", agentKey: "codex",
         sourceKey: "wiki_doc", sourceName: "内部 Wiki",
         title: "同步本周已合并 PR 到 CHANGELOG.md",
-        summary: "排队中：等待 Codex 当前并发槽位释放（上限 parallel: 3）。",
-        tokens: "—", cost: "—", updatedAt: "5 分钟前", hops: 0,
-        timeline: [
-          { seq: 62, at: "12:00:00", kind: "event", text: "触发事件：内部 Wiki · task.new · docs#74" },
-        ]
+        summary: "排队等待并发槽位释放。",
+        tokens: "—", cost: "—", updatedAt: "5 分钟前", hops: 0, timeline: [],
       },
       {
         id: 307, runId: 59, status: "done", kind: "Bug", tags: ["web-app"], lane: "web-app#139",
-        rule: "PR 自动交付", agent: "Delivery CI", agentKey: "delivery",
+        rule: "Wiki表格需求与Bug", agent: "Delivery CI", agentKey: "delivery",
         sourceKey: "wiki_table", sourceName: "Wiki 表格",
-        title: "修复 Safari 下日期选择器时区偏移一天的问题",
-        summary: "四态闭环完成：PR #140 已合并（8f3a1c2），线上 /healthz 版本一致，Issue #139 已关闭。",
-        tokens: "22.8k", cost: "$0.11", updatedAt: "24 分钟前", hops: 3,
-        timeline: [
-          { seq: 25, at: "11:18:40", kind: "receipt", text: "生成「交付回执」#19 — 推送大象 IM" },
-          { seq: 28, at: "11:22:15", kind: "answer",  text: "本人批准「交付回执」：批准 Merge 并上线" },
-          { seq: 31, at: "11:31:12", kind: "done",    text: "四态闭环完成：线上版本 8f3a1c2，Issue #139 已关闭" },
-        ]
+        title: "修复 Safari 下日期选择器时区偏移一天",
+        summary: "已合并上线并核对线上版本 8f3a1c2。",
+        tokens: "22.8k", cost: "$0.11", updatedAt: "24 分钟前", hops: 3, timeline: [],
       },
     ];
 
-    const DEMO_IM_LOGS = [
-      { id: "xm_98241", at: "12:04:18", kind: "待拍板",   lane: "api-core#224", title: "订单退款接口偶发死锁，请选择修复方案", status: "等待回复" },
-      { id: "xm_98229", at: "11:58:06", kind: "交付回执", lane: "api-core#218", title: "PR #219 已就绪（CI 4/4 绿），请拍板 Merge/上线", status: "等待回复" },
-      { id: "xm_98215", at: "11:52:41", kind: "交付回执", lane: "web-app#142",  title: "PR #145 已就绪（CI 3/3 绿），请拍板 Merge/上线", status: "等待回复" },
-    ];
-
-    let state = {
-      mode: "demo",
-      hubUrl: "",
-      hubKey: "",
-      seq: 64,
-      items: structuredClone(DEMO_ITEMS),
-      imLogs: structuredClone(DEMO_IM_LOGS),
-      view: "all",
+    const state = {
+      // mode: "disconnected" | "connecting" | "live" | "preview"
+      mode: "disconnected",
+      hubUrl: localStorage.getItem("aa_hub_url") || "",
+      hubKey: sessionStorage.getItem("aa_owner_key") || "",
+      seq: 0,
+      raw: null,            // raw /v1/state response when live
+      items: [],
+      tab: "board",         // "board" | "inbox" | "flow" | "ops"
       selectedTag: "all",
-      selectedStatus: null, // quick filter from KPI strip or inbox bar
+      selectedStatus: null,
       selectedNode: null,
       search: "",
       groupByLane: false,
-      activeItemId: null,
-      diffExpandedMap: {},
+      activeId: null,       // selected item in inbox or drawer
+      diffOpenMap: {},
+      notifyEnabled: localStorage.getItem("aa_notify") === "1",
+      streamAbort: null,
+      reconnectTimer: null,
+      knownCardIds: new Set(),
     };
 
-    const NODE_INFO = {
-      "source:wiki_table": { badge: "事件来源 · Wiki 表格", text: "接收 Webhook 或定时轮询，验签后转为标准事件；正文只进资料文件，不拼进提示词。" },
-      "source:bugs": { badge: "事件来源 · Bugs 列表", text: "线上告警经 /v1/events 主动推入中台；同一 lane 的连续告警自动合并进同一轮。" },
-      "source:daxiang_todo": { badge: "事件来源 · 大象 IM 待办", text: "内部需求与用户反馈转为标准事件，按项目 tags 派给对应 Agent。" },
-      "source:wiki_doc":   { badge: "事件来源 · 内部 Wiki", text: "由内核 due 表维护单一时钟（零轮询），到点派发文档同步、早报或巡检。" },
-      "hub":           { badge: "AGENT 自动化中台", text: "纯函数内核 + SQLite 事实日志。常态编码默认放权；仅在「待拍板」与「交付回执」打扰你。" },
-      "ask":           { badge: "节点 · 待拍板", text: "方案分歧、改数据库语义、命中 askFirst 红线时提前拦截，进程挂起零消耗，并推送大象 IM。" },
-      "receipt":       { badge: "节点 · 交付回执", text: "Merge 与上线前必经关口：必须提交 PR 链接、测试报告、Diff 与回滚方案，并推送大象 IM。" },
-      "im":            { badge: "通知通道 · 大象 IM", text: "独立 channel.ts 插件长轮询领卡片，支持待拍板/交付回执消息推送与按钮回调。" },
-      "agent:claude":  { badge: "工位 · Claude Code", text: "在独立 git worktree 排查 Bug 与修改代码，完成测试后生成交付回执。" },
-      "agent:codex":   { badge: "工位 · Codex", text: "负责需求实现、文档同步与单测编写，完成后提交交付回执。" },
-      "agent:delivery":{ badge: "工位 · Delivery CI", text: "收到交付回执批准后执行：Merge PR → 生产部署 → 核对线上 /healthz SHA 一致。" },
-      "channel":       { badge: "线上环境 & 闭环", text: "四态闭环终点：PR 已合并、部署成功、线上版本 SHA 一致、原 Issue 与卡片关闭。" },
-    };
-
-    // =========================================================================
-    // 2. Helpers
-    // =========================================================================
     const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-    function showToast(msg) {
-      const t = $("toast");
-      t.textContent = msg;
-      t.classList.remove("opacity-0");
-      t.classList.add("opacity-100");
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => {
-        t.classList.remove("opacity-100");
-        t.classList.add("opacity-0");
-      }, 2600);
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0"); el.classList.add("opacity-100");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.classList.remove("opacity-100"); el.classList.add("opacity-0"); }, 2600);
     }
 
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function apiBase() {
+      // If user left hubUrl blank, use same-origin proxy (board/server.mjs)
+      return (state.hubUrl || window.location.origin).replace(/\/+$/, "");
     }
 
-    function nowTime() { return new Date().toTimeString().slice(0, 8); }
-
-    function pushImNotice(kind, item, title) {
-      const msgId = `xm_${Math.floor(10000 + Math.random() * 89999)}`;
-      const at = nowTime();
-      item.imPushed = { channel: "大象 IM", at, msgId };
-      state.imLogs.unshift({ id: msgId, at, kind, lane: item.lane, title, status: "等待回复" });
-      item.timeline.push({ seq: state.seq, at, kind: "im", text: `已推送大象 IM（${msgId}）→ @研发负责人` });
+    async function apiFetch(path, opts = {}) {
+      const res = await fetch(`${apiBase()}${path}`, {
+        ...opts,
+        headers: {
+          "Authorization": `Bearer ${state.hubKey}`,
+          ...(opts.body ? { "Content-Type": "application/json" } : {}),
+          ...(opts.headers || {}),
+        },
+      });
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try { const j = await res.json(); if (j?.error) msg = j.error; } catch {}
+        throw new Error(msg);
+      }
+      return res.json();
     }
 
-    function resolveImLog(lane) {
-      const found = state.imLogs.find((l) => l.lane === lane && l.status === "等待回复");
-      if (found) found.status = "已处理";
+    function linkify(text) {
+      return esc(text).replace(/(https?:\/\/[^\s)）<>]+)/g, (url) =>
+        `<a href="${url}" target="_blank" rel="noopener" class="text-[var(--link,var(--primary))] underline underline-offset-2 hover:opacity-80 break-all">${url} ↗</a>`
+      );
     }
 
-    function getAllTags() {
-      const set = new Set();
-      state.items.forEach((it) => (it.tags || []).forEach((t) => set.add(t)));
-      return ["all", ...Array.from(set).sort()];
+    function extractLinks(text) {
+      const m = String(text || "").match(/https?:\/\/[^\s)）<>]+/g) || [];
+      return [...new Set(m)].slice(0, 6);
     }
 
-    function matchesNode(it, node) {
-      if (!node || node === "hub") return true;
-      if (node === "ask") return it.status === "ask";
-      if (node === "receipt") return it.status === "receipt";
-      if (node === "im") return it.status === "ask" || it.status === "receipt";
-      if (node === "channel") return it.status === "verifying" || it.status === "done";
-      if (node.startsWith("source:")) return it.sourceKey === node.slice(7);
-      if (node.startsWith("agent:")) return it.agentKey === node.slice(6);
-      return true;
+    // =========================================================================
+    // 2. Real Production Connection & Incremental SSE Stream
+    // =========================================================================
+    function classifyCard(card) {
+      const text = `${card.title || ""} ${card.text || ""}`;
+      return /交付回执|PR\s*#|merge|上线\s*SOP|pull\/|draft pr/i.test(text) ? "receipt" : "ask";
     }
 
-    function getFilteredItems() {
+    function mapLiveState(data) {
+      const openCards = (data.cards || []).filter((c) => c.state === "open");
+      const openByKey = new Map();
+      openCards.forEach((c) => openByKey.set(`${c.rule || ""}::${c.lane || ""}`, c));
+
+      // Notify on brand new pending cards (only after initial load)
+      if (state.knownCardIds.size > 0 && state.notifyEnabled && "Notification" in window && Notification.permission === "granted") {
+        openCards.forEach((c) => {
+          if (c.kind === "ask" && !state.knownCardIds.has(c.id)) {
+            new Notification(`Agent Autoloop · ${classifyCard(c) === "receipt" ? "交付回执" : "待拍板"} #${c.id}`, {
+              body: c.title,
+            });
+          }
+        });
+      }
+      state.knownCardIds = new Set(openCards.map((c) => c.id));
+
+      const runs = (data.runs || []).map((r) => {
+        const key = `${r.rule || ""}::${r.lane || ""}`;
+        const card = openByKey.get(key);
+        let status = "queued";
+        if (card && card.kind === "ask") status = classifyCard(card);
+        else if (r.state === "claimed" || r.state === "unknown") status = /deliver|交付/i.test(r.rule || "") ? "verifying" : "active";
+        else if (r.state === "done" || r.state === "nothing") status = "done";
+
+        const agentName = r.agent || "agent";
+        const agentKey = agentName.toLowerCase().includes("codex") ? "codex"
+          : agentName.toLowerCase().includes("deliver") ? "delivery" : "claude";
+        const srcRaw = `${r.source || ""} ${r.rule || ""}`.toLowerCase();
+        const sourceKey = srcRaw.includes("bug") || srcRaw.includes("sentry") ? "bugs"
+          : srcRaw.includes("daxiang") || srcRaw.includes("大象") ? "daxiang_todo"
+          : srcRaw.includes("wiki_doc") || srcRaw.includes("内部wiki") ? "wiki_doc"
+          : "wiki_table";
+
+        const links = card ? extractLinks(card.text) : [];
+        return {
+          id: r.id, runId: r.id, rawState: r.state, status,
+          kind: /bug|fix|alert|告警|故障|死锁/i.test(`${r.rule} ${r.summary} ${card?.title || ""}`) ? "Bug" : "需求",
+          tags: r.tags || [],
+          lane: r.lane || r.rule || `run-${r.id}`,
+          rule: r.rule || "未命名规则",
+          agent: agentName, agentKey, sourceKey,
+          sourceName: r.source || r.rule || "hub",
+          title: card ? card.title : (r.summary || `${r.rule} · 第 ${r.id} 轮`),
+          summary: r.error || r.summary || (card ? card.text?.slice(0, 160) : `状态：${r.state}`),
+          tokens: r.usage?.input ? `${Math.round(((r.usage.input || 0) + (r.usage.output || 0)) / 1000)}k` : "—",
+          cost: r.usage?.cost != null ? `$${r.usage.cost.toFixed(2)}` : "—",
+          updatedAt: r.finishedAt ? r.finishedAt.slice(11, 16) : (r.claimedAt ? r.claimedAt.slice(11, 16) : "活跃"),
+          hops: r.hops || 0,
+          card: card ? { ...card, links } : null,
+          imDelivered: Boolean(card),
+          timeline: null, // lazy-loaded via GET /v1/runs/:id/why
+        };
+      });
+
+      // Include any orphan open ask cards (e.g. from elsewhere tasks)
+      openCards.forEach((c) => {
+        if (c.kind !== "ask") return;
+        const matched = runs.some((r) => r.card?.id === c.id);
+        if (!matched) {
+          runs.unshift({
+            id: `card-${c.id}`, runId: null, rawState: "open", status: classifyCard(c),
+            kind: "需求", tags: c.tags || [], lane: c.lane || `card#${c.id}`,
+            rule: c.rule || "外部卡片", agent: "—", agentKey: "claude",
+            sourceKey: "daxiang_todo", sourceName: c.rule || "hub",
+            title: c.title, summary: c.text || "", tokens: "—", cost: "—",
+            updatedAt: "待处理", hops: 0, card: { ...c, links: extractLinks(c.text) },
+            imDelivered: true, timeline: [],
+          });
+        }
+      });
+
+      return runs;
+    }
+
+    async function loadLiveState() {
+      const data = await apiFetch("/v1/state");
+      state.raw = data;
+      state.seq = data.seq ?? 0;
+      state.items = mapLiveState(data);
+      state.mode = "live";
+      $("offlineBanner").classList.add("hidden");
+      renderAll();
+    }
+
+    async function startStream() {
+      if (state.streamAbort) state.streamAbort.abort();
+      if (state.mode !== "live") return;
+      const ac = new AbortController();
+      state.streamAbort = ac;
+      try {
+        const res = await fetch(`${apiBase()}/v1/stream?after=${state.seq}`, {
+          headers: { "Authorization": `Bearer ${state.hubKey}` },
+          signal: ac.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`Stream HTTP ${res.status}`);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          if (buf.includes("data:")) {
+            buf = "";
+            await loadLiveState();
+          }
+        }
+      } catch (err) {
+        if (ac.signal.aborted) return;
+        $("offlineBanner").classList.remove("hidden");
+        $("offlineMsg").textContent = `实时流断开（${err.message}），5 秒后自动重连…`;
+        clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = setTimeout(() => {
+          loadLiveState().then(startStream).catch(() => startStream());
+        }, 5000);
+      }
+    }
+
+    async function connectHub(url, key) {
+      state.hubUrl = (url || "").trim().replace(/\/+$/, "");
+      state.hubKey = (key || "").trim();
+      state.mode = "connecting";
+      renderConnBadge();
+      try {
+        await loadLiveState();
+        localStorage.setItem("aa_hub_url", state.hubUrl);
+        sessionStorage.setItem("aa_owner_key", state.hubKey);
+        if (state.tab === "board" && getPending().length > 0 && !sessionStorage.getItem("aa_seen_inbox")) {
+          // keep board as default so overview is immediately visible
+          sessionStorage.setItem("aa_seen_inbox", "1");
+        }
+        startStream();
+        toast(`已连接中台 · seq #${state.seq}`);
+      } catch (err) {
+        state.mode = "disconnected";
+        renderConnBadge();
+        throw err;
+      }
+    }
+
+    function disconnectHub() {
+      if (state.streamAbort) state.streamAbort.abort();
+      clearTimeout(state.reconnectTimer);
+      sessionStorage.removeItem("aa_owner_key");
+      state.hubKey = "";
+      state.mode = "disconnected";
+      state.items = [];
+      state.raw = null;
+      renderAll();
+    }
+
+    async function ensureWhyLoaded(item) {
+      if (!item || item.timeline !== null || state.mode !== "live" || !item.runId) return;
+      try {
+        const facts = await apiFetch(`/v1/runs/${item.runId}/why`);
+        item.timeline = (Array.isArray(facts) ? facts : []).map((f) => ({
+          seq: f.seq,
+          at: new Date(f.at).toTimeString().slice(0, 8),
+          kind: f.type === "answer" ? "answer" : f.type === "finish" ? "done" : f.type === "claimNext" ? "claim" : "info",
+          text: `${f.type}${(f.changes || []).length ? `（${f.changes.map((c) => c.table).filter((v, i, a) => a.indexOf(v) === i).join(", ")}）` : ""}`,
+        }));
+      } catch {
+        item.timeline = [{ seq: state.seq, at: "—", kind: "info", text: "未能拉取完整 why 日志" }];
+      }
+    }
+
+    // =========================================================================
+    // 3. Real Actions (Answer / Resolve / Cancel / Pause / Resume / Run Now)
+    // =========================================================================
+    async function submitCardAnswer(itemId, choiceIdx, customText = "") {
+      const it = state.items.find((x) => x.id === itemId);
+      if (!it || !it.card) return;
+      if (state.mode === "live") {
+        try {
+          const payload = customText.trim() && choiceIdx === null
+            ? { text: customText.trim() }
+            : { choice: choiceIdx, ...(customText.trim() ? { text: customText.trim() } : {}) };
+          await apiFetch(`/v1/cards/${it.card.id}/answer`, { method: "POST", body: JSON.stringify(payload) });
+          toast("已提交决策，中台正在续接原会话");
+          await loadLiveState();
+        } catch (err) { toast(`提交失败：${err.message}`); }
+        return;
+      }
+      // Layout preview transition
+      const label = choiceIdx !== null ? (it.card.options?.[choiceIdx] || `选项 ${choiceIdx + 1}`) : customText.trim();
+      it.timeline = it.timeline || [];
+      it.timeline.push({ seq: ++state.seq, at: new Date().toTimeString().slice(0, 8), kind: "answer", text: `已拍板 #${it.card.id}：${label}` });
+      it.status = it.status === "receipt" && choiceIdx !== 2 ? "verifying" : "active";
+      it.summary = `已拍板「${label}」，中台继续推进后续流程。`;
+      it.card = null;
+      toast(`已拍板：${label}`);
+      renderAll();
+      if (state.tab === "inbox") {
+        const next = getPending()[0];
+        state.activeId = next ? next.id : null;
+        renderInbox();
+      } else if (state.activeId === itemId) {
+        openDrawer(itemId);
+      }
+    }
+
+    async function submitResolveCard(itemId) {
+      const it = state.items.find((x) => x.id === itemId);
+      if (!it || !it.card) return;
+      if (state.mode !== "live") { toast("预览模式：已模拟结案"); return; }
+      try {
+        await apiFetch(`/v1/cards/${it.card.id}/resolve`, { method: "POST", body: JSON.stringify({ reason: "工作台人工结案" }) });
+        toast("卡片已结案");
+        await loadLiveState();
+      } catch (err) { toast(`结案失败：${err.message}`); }
+    }
+
+    async function cancelRun(runId) {
+      if (state.mode !== "live") { toast("预览模式：无法取消真实任务"); return; }
+      if (!confirm(`确定停止第 ${runId} 轮任务吗？`)) return;
+      try {
+        await apiFetch(`/v1/runs/${runId}/cancel`, { method: "POST", body: "{}" });
+        toast(`已发送停止指令：第 ${runId} 轮`);
+        await loadLiveState();
+      } catch (err) { toast(`停止失败：${err.message}`); }
+    }
+
+    async function controlRule(name, action) {
+      if (state.mode !== "live") { toast("预览模式：请先连接生产中台"); return; }
+      try {
+        await apiFetch(`/v1/rules/${encodeURIComponent(name)}/${action}`, { method: "POST", body: "{}" });
+        toast(`规则「${name}」已执行：${action === "pause" ? "暂停" : action === "resume" ? "恢复" : "立即运行"}`);
+        await loadLiveState();
+      } catch (err) { toast(`操作失败：${err.message}`); }
+    }
+
+    // =========================================================================
+    // 4. Filtering Helpers
+    // =========================================================================
+    const getPending = () => state.items.filter((i) => i.status === "ask" || i.status === "receipt");
+    const getAllTags = () => ["all", ...new Set(state.items.flatMap((i) => i.tags || []))].sort();
+
+    function getFiltered() {
       const q = state.search.trim().toLowerCase();
-      return state.items.filter((it) => {
-        if (state.selectedTag !== "all" && !(it.tags || []).includes(state.selectedTag)) return false;
-        if (state.selectedStatus && it.status !== state.selectedStatus) return false;
-        if (!matchesNode(it, state.selectedNode)) return false;
+      return state.items.filter((i) => {
+        if (state.selectedTag !== "all" && !(i.tags || []).includes(state.selectedTag)) return false;
+        if (state.selectedStatus && i.status !== state.selectedStatus) return false;
+        if (state.selectedNode && state.selectedNode !== "hub") {
+          if (state.selectedNode === "ask" && i.status !== "ask") return false;
+          if (state.selectedNode === "receipt" && i.status !== "receipt") return false;
+          if (state.selectedNode === "im" && i.status !== "ask" && i.status !== "receipt") return false;
+          if (state.selectedNode === "channel" && i.status !== "verifying" && i.status !== "done") return false;
+          if (state.selectedNode.startsWith("source:") && i.sourceKey !== state.selectedNode.slice(7)) return false;
+          if (state.selectedNode.startsWith("agent:") && i.agentKey !== state.selectedNode.slice(6)) return false;
+        }
         if (q) {
-          const hay = `${it.lane} ${it.title} ${it.summary} ${it.agent} ${it.rule} ${it.receipt?.prNumber || ""} ${(it.tags || []).join(" ")} ${it.kind}`.toLowerCase();
+          const hay = `${i.lane} ${i.title} ${i.summary} ${i.agent} ${i.rule} ${(i.tags || []).join(" ")}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
     }
 
-    function getPendingQueue() {
-      return state.items.filter((it) => it.status === "ask" || it.status === "receipt");
-    }
-
     // =========================================================================
-    // 3. Isometric 2.5D Flowchart (Distinct 待拍板 + 交付回执 + 大象 IM)
+    // 5. Renderers
     // =========================================================================
-    function renderIsometricFlow() {
-      const svg = $("isoSvg");
-      const items = state.selectedTag === "all"
-        ? state.items
-        : state.items.filter((it) => (it.tags || []).includes(state.selectedTag));
-
-      const countBy = (fn) => items.filter(fn).length;
-      const cGithub    = countBy((i) => i.sourceKey === "wiki_table");
-      const cSentry    = countBy((i) => i.sourceKey === "bugs");
-      const cFeishu    = countBy((i) => i.sourceKey === "daxiang_todo");
-      const cCron      = countBy((i) => i.sourceKey === "wiki_doc");
-      const cAsk       = countBy((i) => i.status === "ask");
-      const cReceipt   = countBy((i) => i.status === "receipt");
-      const cClaude    = countBy((i) => i.agentKey === "claude" && i.status === "active");
-      const cCodex     = countBy((i) => i.agentKey === "codex" && i.status === "active");
-      const cDeliv     = countBy((i) => i.agentKey === "delivery" && i.status === "verifying");
-      const cDone      = countBy((i) => i.status === "done");
-
-      const OX = 420, OY = 48;
-      const P = (x, y, z = 0) => [
-        +(OX + (x - y) * 32).toFixed(1),
-        +(OY + (x + y) * 17 - z * 21).toFixed(1),
-      ];
-      const pts = (arr) => arr.map((p) => p.join(",")).join(" ");
-
-      function isoBox(x, y, w, d, h, topFill, leftFill, rightFill, stroke = "var(--border)", sw = 0.8) {
-        const b1 = P(x + w, y, 0), b2 = P(x + w, y + d, 0), b3 = P(x, y + d, 0);
-        const t0 = P(x, y, h), t1 = P(x + w, y, h), t2 = P(x + w, y + d, h), t3 = P(x, y + d, h);
-        return `
-          <polygon points="${pts([b3, b2, t2, t3])}" fill="${leftFill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <polygon points="${pts([b2, b1, t1, t2])}" fill="${rightFill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <polygon points="${pts([t0, t1, t2, t3])}" fill="${topFill}" stroke="${stroke}" stroke-width="${sw}"/>
-        `;
+    function renderConnBadge() {
+      const dot = $("connDot");
+      const txt = $("connText");
+      const seq = $("seqPill");
+      if (state.mode === "live") {
+        dot.className = "relative w-2 h-2 rounded-full bg-[var(--success)] text-[var(--success)] live-ring";
+        txt.textContent = "实时在线";
+        txt.className = "text-[var(--foreground)] font-medium";
+        seq.textContent = `#${state.seq}`;
+        seq.classList.remove("hidden");
+      } else if (state.mode === "connecting") {
+        dot.className = "relative w-2 h-2 rounded-full bg-[var(--warning)]";
+        txt.textContent = "连接中…";
+        seq.classList.add("hidden");
+      } else if (state.mode === "preview") {
+        dot.className = "relative w-2 h-2 rounded-full bg-[var(--primary)]";
+        txt.textContent = "布局样例";
+        seq.classList.add("hidden");
+      } else {
+        dot.className = "relative w-2 h-2 rounded-full bg-[var(--muted-foreground)]";
+        txt.textContent = "未连接";
+        txt.className = "text-[var(--muted-foreground)]";
+        seq.classList.add("hidden");
       }
-
-      function curvePath(a, b, lift = 42) {
-        const mx = (a[0] + b[0]) / 2;
-        const my = Math.min(a[1], b[1]) - lift;
-        return `M ${a[0]} ${a[1]} Q ${mx} ${my} ${b[0]} ${b[1]}`;
-      }
-
-      function badgeAt(x, y, text, bg, fg = "#ffffff") {
-        const w = Math.max(24, text.length * 7.8 + 12);
-        return `
-          <g>
-            <rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="10" fill="${bg}"/>
-            <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="${fg}">${escapeHtml(text)}</text>
-          </g>
-        `;
-      }
-
-      function alertTriangle(x, y, count, targetStatus, color) {
-        if (!count) return "";
-        return `
-          <g class="float-soft" style="cursor:pointer" data-alert-status="${targetStatus}">
-            <polygon points="${x},${y - 26} ${x - 19},${y + 6} ${x + 19},${y + 6}" fill="${color}" stroke="var(--card)" stroke-width="2" stroke-linejoin="round"/>
-            <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">${count}</text>
-          </g>
-        `;
-      }
-
-      const nodeCls = (id) => `iso-node${state.selectedNode === id ? " selected" : ""}`;
-
-      // Main floor
-      const floorTop    = [P(0, 0), P(10.6, 0), P(10.6, 11.2), P(0, 11.2)];
-      const floorFrontL = [P(0, 11.2, 0), P(10.6, 11.2, 0), P(10.6, 11.2, -0.55), P(0, 11.2, -0.55)];
-      const floorFrontR = [P(10.6, 11.2, 0), P(10.6, 0, 0), P(10.6, 0, -0.55), P(10.6, 11.2, -0.55)];
-
-      // Center hub dashed area
-      const hubZone = [P(2.6, 2.7), P(7.7, 2.7), P(7.7, 8.3), P(2.6, 8.3)];
-      const hubTitlePos = P(5.1, 7.75);
-      const laneL0 = P(2.15, 0.2), laneL1 = P(2.15, 11.0);
-      const laneR0 = P(8.15, 0.2), laneR1 = P(8.15, 11.0);
-
-      // Delivery Receipt Gate (distinct from 待拍板!)
-      const gateTop = [P(11.8, 5.2, 0.25), P(14.5, 5.2, 0.25), P(14.5, 8.3, 0.25), P(11.8, 8.3, 0.25)];
-      const gateL   = [P(11.8, 8.3, 0.25), P(14.5, 8.3, 0.25), P(14.5, 8.3, -0.25), P(11.8, 8.3, -0.25)];
-      const gateR   = [P(14.5, 8.3, 0.25), P(14.5, 5.2, 0.25), P(14.5, 5.2, -0.25), P(14.5, 8.3, -0.25)];
-
-      // 大象 IM Push Island (front-center-right floating platform!)
-      const imTop = [P(5.2, 9.6, 0.28), P(8.1, 9.6, 0.28), P(8.1, 12.1, 0.28), P(5.2, 12.1, 0.28)];
-      const imL   = [P(5.2, 12.1, 0.28), P(8.1, 12.1, 0.28), P(8.1, 12.1, -0.22), P(5.2, 12.1, -0.22)];
-      const imR   = [P(8.1, 12.1, 0.28), P(8.1, 9.6, 0.28), P(8.1, 9.6, -0.22), P(8.1, 12.1, -0.22)];
-
-      // Far-right Live Island
-      const islTop = [P(15.2, 1.3, 0.35), P(18.2, 1.3, 0.35), P(18.2, 5.3, 0.35), P(15.2, 5.3, 0.35)];
-      const islL   = [P(15.2, 5.3, 0.35), P(18.2, 5.3, 0.35), P(18.2, 5.3, -0.25), P(15.2, 5.3, -0.25)];
-      const islR   = [P(18.2, 5.3, 0.35), P(18.2, 1.3, 0.35), P(18.2, 1.3, -0.25), P(18.2, 5.3, -0.25)];
-
-      // Anchors
-      const ptGithub  = P(1.15, 2.2, 1.35);
-      const ptSentry  = P(1.15, 4.7, 1.55);
-      const ptFeishu  = P(1.15, 7.2, 1.25);
-      const ptCron    = P(1.15, 9.7, 1.65);
-      const ptAsk     = P(5.1, 5.05, 0.9);
-      const ptClaude  = P(8.9, 2.7, 1.0);
-      const ptCodex   = P(8.9, 5.7, 1.0);
-      const ptDeliv   = P(8.9, 8.7, 1.0);
-      const ptGate    = P(13.15, 6.7, 1.0);
-      const ptIm      = P(6.65, 10.85, 1.1);
-      const ptIsland  = P(16.5, 3.5, 1.0);
-
-      const flowPaths = [
-        // Sources -> Hub
-        { d: curvePath(ptGithub, ptAsk, 38), color: "var(--primary)", cls: "flow-dash",      dur: "2.4s" },
-        { d: curvePath(ptSentry, ptAsk, 34), color: "var(--error)",   cls: "flow-dash",      dur: "2.1s" },
-        { d: curvePath(ptFeishu, ptAsk, 42), color: "var(--primary)", cls: "flow-dash",      dur: "2.8s" },
-        { d: curvePath(ptCron,   ptAsk, 50), color: "var(--warning)", cls: "flow-dash-slow", dur: "3.4s" },
-        // Hub -> Agents
-        { d: curvePath(ptAsk, ptClaude, 34), color: "var(--primary)", cls: "flow-dash",      dur: "2.1s" },
-        { d: curvePath(ptAsk, ptCodex,  30), color: "var(--primary)", cls: "flow-dash",      dur: "2.5s" },
-        // Agents -> 交付回执 Gate
-        { d: curvePath(ptClaude, ptGate, 54), color: "var(--error)", cls: "flow-dash",       dur: "2.5s" },
-        { d: curvePath(ptCodex,  ptGate, 40), color: "var(--error)", cls: "flow-dash",       dur: "2.2s" },
-        // 待拍板 & 交付回执 -> 大象 IM Push!
-        { d: curvePath(ptAsk,  ptIm, 28), color: "var(--warning)", cls: "flow-dash",         dur: "1.9s" },
-        { d: curvePath(ptGate, ptIm, -18), color: "var(--error)",  cls: "flow-dash-slow",    dur: "2.4s" },
-        // 交付回执 -> Delivery CI -> Live Island
-        { d: curvePath(ptGate, ptDeliv, -20),  color: "var(--success)", cls: "flow-dash-slow", dur: "2.7s" },
-        { d: curvePath(ptGate, ptIsland, 46),  color: "var(--success)", cls: "flow-dash",      dur: "2.2s" },
-      ];
-
-      const tree = (x, y) => {
-        const [cx, cy] = P(x, y, 0.2);
-        return `
-          <line x1="${cx}" y1="${cy + 10}" x2="${cx}" y2="${cy}" stroke="#8b6b4a" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="${cx}" cy="${cy - 3}" r="8" fill="var(--success)" fill-opacity="0.8"/>
-          <circle cx="${cx - 2.5}" cy="${cy - 5.5}" r="2.8" fill="#ffffff" fill-opacity="0.26"/>
-        `;
-      };
-
-      const askTotal = cAsk + cReceipt;
-
-      svg.innerHTML = `
-        <defs>
-          <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
-            <feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity="0.10"/>
-          </filter>
-        </defs>
-
-        <!-- Main Floor -->
-        <g filter="url(#softShadow)">
-          <polygon points="${pts(floorFrontL)}" fill="var(--border)" fill-opacity="0.85"/>
-          <polygon points="${pts(floorFrontR)}" fill="var(--muted-foreground)" fill-opacity="0.28"/>
-          <polygon points="${pts(floorTop)}" fill="var(--card)" stroke="var(--border)" stroke-width="1.2"/>
-        </g>
-
-        <line x1="${laneL0[0]}" y1="${laneL0[1]}" x2="${laneL1[0]}" y2="${laneL1[1]}" stroke="var(--warning)" stroke-width="2" stroke-opacity="0.5"/>
-        <line x1="${laneR0[0]}" y1="${laneR0[1]}" x2="${laneR1[0]}" y2="${laneR1[1]}" stroke="var(--warning)" stroke-width="2" stroke-opacity="0.5"/>
-
-        <!-- Center Hub Zone -->
-        <g class="${nodeCls("hub")}" data-node="hub">
-          <polygon points="${pts(hubZone)}" fill="var(--background)" fill-opacity="0.72" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="6 5"/>
-          <text x="${hubTitlePos[0]}" y="${hubTitlePos[1]}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--foreground)" opacity="0.85" letter-spacing="1.4">AGENT 自动化中台</text>
-          <text x="${hubTitlePos[0]}" y="${hubTitlePos[1] + 17}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">事实日志 #${state.seq}</text>
-        </g>
-
-        <text x="${P(0.65, 5.4, 0.05)[0] - 10}" y="${P(0.65, 5.4, 0.05)[1] - 108}" font-size="12" font-weight="600" fill="var(--muted-foreground)">事件来源</text>
-        <text x="${P(9.4, 0.65, 0.05)[0] + 10}" y="${P(9.4, 0.65, 0.05)[1] + 8}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted-foreground)">Agent 工位</text>
-
-        ${tree(3.1, 1.3)}
-        ${tree(6.9, 2.0)}
-        ${tree(3.2, 9.6)}
-
-        <!-- Left Sources -->
-        <g class="${nodeCls("source:wiki_table")}" data-node="source:wiki_table">
-          ${isoBox(0.55, 1.6, 1.05, 1.05, 1.3, "var(--card)", "var(--primary)", "var(--primary)", "var(--border)", 0.8)}
-          <text x="${P(1.07, 2.12, 1.3)[0]}" y="${P(1.07, 2.12, 1.3)[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">表</text>
-          ${badgeAt(P(0.4, 2.4, 0.2)[0] - 28, P(0.4, 2.4, 0.2)[1], `Wiki表 ${cGithub}`, "var(--primary)")}
-        </g>
-
-        <g class="${nodeCls("source:bugs")}" data-node="source:bugs">
-          ${isoBox(0.55, 4.1, 1.05, 1.05, 1.55, "var(--card)", "#3b4252", "#2e3440", "var(--border)", 0.8)}
-          <text x="${P(1.07, 4.62, 1.55)[0]}" y="${P(1.07, 4.62, 1.55)[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--error)">Bug</text>
-          ${badgeAt(P(0.4, 4.9, 0.2)[0] - 28, P(0.4, 4.9, 0.2)[1], `Bugs ${cSentry}`, "var(--error)")}
-        </g>
-
-        <g class="${nodeCls("source:daxiang_todo")}" data-node="source:daxiang_todo">
-          ${isoBox(0.55, 6.6, 1.05, 1.05, 1.2, "var(--card)", "var(--success)", "#1f8c5b", "var(--border)", 0.8)}
-          <text x="${P(1.07, 7.12, 1.2)[0]}" y="${P(1.07, 7.12, 1.2)[1] + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">待办</text>
-          ${badgeAt(P(0.4, 7.4, 0.2)[0] - 28, P(0.4, 7.4, 0.2)[1], `大象待办 ${cFeishu}`, "var(--success)")}
-        </g>
-
-        <g class="${nodeCls("source:wiki_doc")}" data-node="source:wiki_doc">
-          ${isoBox(0.65, 9.0, 0.92, 0.92, 1.9, "var(--warning)", "#d98c2b", "#b8731e", "var(--border)", 0.8)}
-          <circle cx="${P(1.1, 9.46, 1.5)[0] - 8}" cy="${P(1.1, 9.46, 1.5)[1] + 4}" r="7" fill="var(--card)" stroke="var(--foreground)" stroke-width="1"/>
-          <path d="M ${P(1.1, 9.46, 1.5)[0] - 8} ${P(1.1, 9.46, 1.5)[1] + 4} v -3.5 m 0 3.5 l 2.5 1.8" stroke="var(--foreground)" stroke-width="1.2" fill="none"/>
-          ${badgeAt(P(0.4, 9.7, 0.2)[0] - 28, P(0.4, 9.7, 0.2)[1], `Wiki ${cCron}`, "var(--warning)")}
-        </g>
-
-        <!-- Center: Distinct 待拍板 Node (askFirst) -->
-        <g class="${nodeCls("ask")}" data-node="ask">
-          ${isoBox(4.2, 4.65, 1.9, 0.9, 0.72, "var(--warning)", "#d9922b", "#b97719", "var(--card)", 0.9)}
-          <text x="${P(5.15, 5.1, 0.62)[0]}" y="${P(5.15, 5.1, 0.62)[1] + 2}" text-anchor="middle" font-size="12" font-weight="700" fill="#231709">待拍板</text>
-          ${alertTriangle(ptAsk[0], ptAsk[1] - 18, cAsk, "ask", "var(--warning)")}
-        </g>
-
-        <!-- Front Floating Platform: 大象 IM 推送通道 -->
-        <g class="${nodeCls("im")}" data-node="im" filter="url(#softShadow)">
-          <polygon points="${pts(imL)}" fill="var(--primary)" fill-opacity="0.72"/>
-          <polygon points="${pts(imR)}" fill="var(--primary)" fill-opacity="0.48"/>
-          <polygon points="${pts(imTop)}" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
-          ${isoBox(6.1, 10.2, 1.15, 1.1, 0.9, "var(--card)", "var(--primary)", "var(--primary)", "var(--border)", 0.7)}
-          <text x="${P(6.67, 10.75, 0.85)[0]}" y="${P(6.67, 10.75, 0.85)[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">大象</text>
-          ${badgeAt(P(6.65, 12.2, 0.1)[0], P(6.65, 12.2, 0.1)[1] + 8, `已推送 ${askTotal} 条待办`, "var(--primary)")}
-        </g>
-
-        <!-- Agent Workstations -->
-        <g class="${nodeCls("agent:claude")}" data-node="agent:claude">
-          ${isoBox(8.6, 1.8, 1.4, 1.75, 0.45, "var(--card)", "var(--border)", "var(--background)", "var(--border)", 0.9)}
-          ${isoBox(9.7, 1.8, 0.3, 1.75, 1.7, "var(--card)", "var(--primary)", "var(--primary)", "var(--border)", 0.8)}
-          <text x="${P(9.35, 2.68, 1.5)[0] - 6}" y="${P(9.35, 2.68, 1.5)[1] + 10}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">Claude</text>
-          ${badgeAt(P(10.35, 2.68, 0.8)[0] + 18, P(10.35, 2.68, 0.8)[1], `${cClaude} 编码`, "var(--primary)")}
-        </g>
-
-        <g class="${nodeCls("agent:codex")}" data-node="agent:codex">
-          ${isoBox(8.6, 4.8, 1.4, 1.75, 0.45, "var(--card)", "var(--border)", "var(--background)", "var(--border)", 0.9)}
-          ${isoBox(9.7, 4.8, 0.3, 1.75, 1.7, "var(--card)", "var(--foreground)", "var(--muted-foreground)", "var(--border)", 0.8)}
-          <text x="${P(9.35, 5.68, 1.5)[0] - 6}" y="${P(9.35, 5.68, 1.5)[1] + 10}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">Codex</text>
-          ${badgeAt(P(10.35, 5.68, 0.8)[0] + 18, P(10.35, 5.68, 0.8)[1], `${cCodex} 编码`, "var(--foreground)", "var(--background)")}
-        </g>
-
-        <g class="${nodeCls("agent:delivery")}" data-node="agent:delivery">
-          ${isoBox(8.6, 7.8, 1.4, 1.75, 0.45, "var(--card)", "var(--border)", "var(--background)", "var(--border)", 0.9)}
-          ${isoBox(9.7, 7.8, 0.3, 1.75, 1.7, "var(--card)", "var(--success)", "#1f8c5b", "var(--border)", 0.8)}
-          <text x="${P(9.35, 8.68, 1.5)[0] - 6}" y="${P(9.35, 8.68, 1.5)[1] + 10}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">Delivery</text>
-          ${badgeAt(P(10.35, 8.68, 0.8)[0] + 18, P(10.35, 8.68, 0.8)[1], `${cDeliv} 核对`, "var(--success)")}
-        </g>
-
-        <!-- Distinct 交付回执 Gate (PR + Test Report + Diff) -->
-        <g class="${nodeCls("receipt")}" data-node="receipt" filter="url(#softShadow)">
-          <polygon points="${pts(gateL)}" fill="var(--error)" fill-opacity="0.72"/>
-          <polygon points="${pts(gateR)}" fill="var(--error)" fill-opacity="0.5"/>
-          <polygon points="${pts(gateTop)}" fill="var(--card)" stroke="var(--error)" stroke-width="1.8" stroke-dasharray="5 3"/>
-          ${isoBox(12.5, 6.1, 1.35, 1.15, 0.78, "var(--card)", "var(--error)", "#c0392b", "var(--border)", 0.8)}
-          <text x="${P(13.18, 6.68, 0.82)[0]}" y="${P(13.18, 6.68, 0.82)[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">交付回执</text>
-          <text x="${P(13.15, 8.9, 0.15)[0]}" y="${P(13.15, 8.9, 0.15)[1]}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--error)">PR / 测试 / Diff</text>
-          ${alertTriangle(ptGate[0], ptGate[1] - 18, cReceipt, "receipt", "var(--error)")}
-        </g>
-
-        <!-- Live Island -->
-        <g class="${nodeCls("channel")}" data-node="channel" filter="url(#softShadow)">
-          <polygon points="${pts(islL)}" fill="var(--border)"/>
-          <polygon points="${pts(islR)}" fill="var(--muted-foreground)" fill-opacity="0.28"/>
-          <polygon points="${pts(islTop)}" fill="var(--card)" stroke="var(--border)" stroke-width="1.2"/>
-          ${isoBox(15.7, 2.1, 0.95, 0.95, 1.45, "var(--card)", "var(--primary)", "var(--primary)", "var(--border)", 0.7)}
-          ${isoBox(16.9, 2.4, 0.9, 0.9, 1.2, "var(--card)", "var(--success)", "var(--success)", "var(--border)", 0.7)}
-          ${isoBox(16.1, 3.7, 1.0, 1.0, 1.1, "var(--card)", "var(--warning)", "var(--warning)", "var(--border)", 0.7)}
-          <text x="${P(16.18, 2.58, 1.45)[0]}" y="${P(16.18, 2.58, 1.45)[1] + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">GH</text>
-          <text x="${P(17.35, 2.85, 1.2)[0]}" y="${P(17.35, 2.85, 1.2)[1] + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">CD</text>
-          <text x="${P(16.6, 4.2, 1.1)[0]}" y="${P(16.6, 4.2, 1.1)[1] + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">线上</text>
-          <text x="${P(16.7, 5.85, 0.2)[0]}" y="${P(16.7, 5.85, 0.2)[1]}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted-foreground)">已交付 ${cDone}</text>
-        </g>
-
-        <!-- Animated Flow Paths -->
-        <g pointer-events="none">
-          ${flowPaths.map((fp) => `
-            <path d="${fp.d}" fill="none" stroke="${fp.color}" stroke-width="1.8" stroke-opacity="0.72" class="${fp.cls}"/>
-            <circle r="3.8" fill="${fp.color}">
-              <animateMotion dur="${fp.dur}" repeatCount="indefinite" path="${fp.d}"/>
-            </circle>
-          `).join("")}
-        </g>
-      `;
-
-      // Alert triangles open the exact first item directly!
-      svg.querySelectorAll("[data-alert-status]").forEach((el) => {
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const st = el.getAttribute("data-alert-status");
-          const first = items.find((i) => i.status === st);
-          if (first) openDrawer(first.id);
-        });
-      });
-
-      svg.querySelectorAll("[data-node]").forEach((el) => {
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const node = el.getAttribute("data-node");
-          if (node === "im") { openImDrawer(); return; }
-          state.selectedNode = state.selectedNode === node ? null : node;
-          state.selectedStatus = null;
-          renderAll();
-        });
-      });
-
-      const info = state.selectedNode ? NODE_INFO[state.selectedNode] : NODE_INFO["hub"];
-      $("inspectorBadge").textContent = info.badge;
-      $("inspectorText").textContent = info.text;
-      $("clearNodeFilter").classList.toggle("hidden", !state.selectedNode && !state.selectedStatus);
-    }
-
-    // =========================================================================
-    // 4. Filters, KPI Strip & 6-Column Production Board
-    // =========================================================================
-    function renderFiltersAndKPIs() {
-      $("seqText").textContent = `#${state.seq}`;
-      const pendingIm = state.imLogs.filter((l) => l.status === "等待回复").length;
-      $("imCountBadge").textContent = pendingIm;
-
-      const askCount = state.items.filter((i) => i.status === "ask").length;
-      const receiptCount = state.items.filter((i) => i.status === "receipt").length;
-      $("quickAskCount").textContent = askCount;
-      $("quickReceiptCount").textContent = receiptCount;
-      $("startTriageBtn").disabled = (askCount + receiptCount) === 0;
-      $("startTriageBtn").classList.toggle("opacity-40", (askCount + receiptCount) === 0);
-
-      const tags = getAllTags();
-      $("tagFilters").innerHTML = tags.map((t) => {
-        const active = state.selectedTag === t;
-        return `<button data-tag="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full text-xs font-medium border transition ${
-          active ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
-                 : "bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--primary)]/50 hover:text-[var(--foreground)]"
-        }">${escapeHtml(t === "all" ? "全部项目" : t)}</button>`;
-      }).join("");
-      $("tagFilters").querySelectorAll("[data-tag]").forEach((btn) => {
-        btn.addEventListener("click", () => { state.selectedTag = btn.getAttribute("data-tag"); renderAll(); });
-      });
-
-      const baseItems = state.selectedTag === "all"
-        ? state.items
-        : state.items.filter((it) => (it.tags || []).includes(state.selectedTag));
-      const counts = Object.fromEntries(COLUMNS.map((c) => [c.id, 0]));
-      baseItems.forEach((it) => { counts[it.status] = (counts[it.status] ?? 0) + 1; });
-
-      $("kpiStrip").innerHTML = COLUMNS.map((col) => {
-        const active = state.selectedStatus === col.id;
-        return `
-          <button data-kpi="${col.id}" class="text-left bg-[var(--card)] border ${active ? "border-[var(--primary)] ring-1 ring-[var(--primary)]/40" : "border-[var(--border)] hover:border-[var(--primary)]/50"} rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 transition">
-            <div>
-              <div class="text-xs text-[var(--muted-foreground)]">${col.label}</div>
-              <div class="text-lg font-semibold tabular-nums mt-0.5" style="color:${(col.id === 'ask' || col.id === 'receipt') && counts[col.id] > 0 ? col.tone : 'var(--foreground)'}">${counts[col.id]}</div>
-            </div>
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col.tone}"></span>
-          </button>
-        `;
-      }).join("");
-      $("kpiStrip").querySelectorAll("[data-kpi]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const st = btn.getAttribute("data-kpi");
-          state.selectedStatus = state.selectedStatus === st ? null : st;
-          state.selectedNode = null;
-          renderAll();
-        });
-      });
-
-      const filtered = getFilteredItems();
-      const hasFilter = state.selectedTag !== "all" || state.selectedNode || state.selectedStatus || state.search.trim();
-      $("activeFilterNotice").classList.toggle("hidden", !hasFilter);
-      if (hasFilter) {
-        const parts = [];
-        if (state.selectedTag !== "all") parts.push(`tag:${state.selectedTag}`);
-        if (state.selectedStatus) parts.push(COLUMNS.find((c) => c.id === state.selectedStatus)?.label);
-        if (state.selectedNode) parts.push(NODE_INFO[state.selectedNode]?.badge || state.selectedNode);
-        if (state.search.trim()) parts.push(`"${state.search.trim()}"`);
-        $("activeFilterPill").textContent = parts.join(" · ");
-      }
-      $("boardCount").textContent = `共 ${filtered.length} 个事项`;
-    }
-
-    function renderCardHtml(it) {
-      const isAsk = it.status === "ask" && it.ask;
-      const isReceipt = it.status === "receipt" && it.receipt;
-      const isVerify = it.status === "verifying";
-      const statusMeta = COLUMNS.find((c) => c.id === it.status);
-
-      const borderCls = isReceipt ? "border-[var(--error)]/55" : isAsk ? "border-[var(--warning)]/55" : isVerify ? "border-[var(--primary)]/45" : "border-[var(--border)]";
-
-      return `
-        <article data-open-id="${it.id}" class="group bg-[var(--card)] border ${borderCls} rounded-xl p-3 space-y-2 hover:border-[var(--primary)]/70 transition cursor-pointer">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1 min-w-0">
-              <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">${escapeHtml(it.lane)}</span>
-              <span class="text-xs px-1.5 py-0.5 rounded ${it.kind === "Bug" ? "bg-[var(--error)]/12 text-[var(--error)]" : "bg-[var(--primary)]/12 text-[var(--primary)]"}">${escapeHtml(it.kind)}</span>
-            </div>
-            <span class="text-xs text-[var(--muted-foreground)] shrink-0">${escapeHtml(it.updatedAt)}</span>
-          </div>
-
-          <h3 class="text-xs font-semibold leading-snug text-[var(--foreground)]">${escapeHtml(it.title)}</h3>
-
-          ${(isAsk || isReceipt) && it.imPushed ? `
-            <div class="flex items-center justify-between gap-1 text-xs px-2 py-1 rounded-md bg-[var(--primary)]/10 text-[var(--primary)]">
-              <span class="truncate">已推大象 · ${escapeHtml(it.imPushed.at)}</span>
-              <button data-stop-card="1" data-resend-im="${it.id}" class="underline shrink-0 hover:opacity-80">补推</button>
-            </div>
-          ` : ""}
-
-          ${isAsk ? `
-            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${escapeHtml(it.ask.question)}</p>
-            <div class="pt-0.5 flex flex-col gap-1" data-stop-card="1">
-              <button data-ask-item="${it.id}" data-ask-choice="0" class="w-full text-left px-2 py-1.5 rounded-lg text-xs border border-[var(--warning)]/50 bg-[var(--warning)]/14 hover:bg-[var(--warning)] hover:text-[#1f1608] font-medium transition truncate">
-                推荐：${escapeHtml(it.ask.options[0])}
-              </button>
-              <button data-open-id="${it.id}" class="w-full text-center px-2 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/50 transition text-[var(--muted-foreground)]">
-                查看全部 ${it.ask.options.length} 个选项
-              </button>
-            </div>
-          ` : isReceipt ? `
-            <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2 space-y-1 text-xs">
-              <div class="flex items-center justify-between gap-1">
-                <a href="${escapeHtml(it.receipt.prUrl)}" target="_blank" rel="noopener" data-stop-card="1" class="font-mono text-[var(--link, var(--primary))] hover:underline truncate">${escapeHtml(it.receipt.repoChanges ? `${it.receipt.repoChanges.length} 仓库 PR` : it.receipt.prNumber)} ↗</a>
-                <span class="text-[var(--success)] shrink-0">CI 绿</span>
-              </div>
-              <div class="font-mono text-[var(--muted-foreground)] truncate">${escapeHtml(it.receipt.diffStat)}</div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-[var(--muted-foreground)] truncate">${escapeHtml(it.receipt.tests[0]?.detail || "")}</span>
-                ${it.receipt.detailLinks?.[0] ? `<a href="${escapeHtml(it.receipt.detailLinks[0].url)}" target="_blank" rel="noopener" data-stop-card="1" class="text-[var(--primary)] hover:underline shrink-0">Wiki ↗</a>` : ""}
-              </div>
-            </div>
-            <div class="flex flex-col gap-1.5" data-stop-card="1">
-              <button data-receipt-item="${it.id}" data-receipt-action="deploy" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-                批准 Merge 并上线
-              </button>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button data-receipt-item="${it.id}" data-receipt-action="merge_only" class="px-2 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/50 transition">仅 Merge</button>
-                <button data-receipt-item="${it.id}" data-receipt-action="reject" class="px-2 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--error)] hover:text-[var(--error)] transition">打回</button>
-              </div>
-            </div>
-          ` : isVerify ? `
-            <div class="text-xs text-[var(--muted-foreground)] leading-relaxed">${escapeHtml(it.summary)}</div>
-            <button data-stop-card="1" data-verify-done="${it.id}" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--success)]/15 border border-[var(--success)]/40 text-[var(--success)] hover:bg-[var(--success)] hover:text-[#ffffff] transition">
-              确认线上核对 → 已交付
-            </button>
-          ` : `
-            <p class="text-xs leading-relaxed text-[var(--muted-foreground)] line-clamp-2">${escapeHtml(it.summary)}</p>
-          `}
-
-          <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${statusMeta.tone}"></span>
-              <span class="truncate">${escapeHtml(it.agent)}</span>
-            </div>
-            <span class="font-mono text-[var(--primary)] opacity-85 group-hover:opacity-100 shrink-0">${isReceipt ? "PR/Diff" : "why"} →</span>
-          </div>
-        </article>
-      `;
     }
 
     function renderBoard() {
-      const container = $("boardContainer");
-      const items = getFilteredItems();
+      const tags = getAllTags();
+      $("tagFilters").innerHTML = tags.map((t) => {
+        const active = state.selectedTag === t;
+        return `<button data-tag="${esc(t)}" class="px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+          active ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
+                 : "bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--primary)]/50"
+        }">${esc(t === "all" ? "全部项目" : t)}</button>`;
+      }).join("");
+      $("tagFilters").querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => {
+        state.selectedTag = b.getAttribute("data-tag"); renderBoard();
+      }));
 
+      const base = state.selectedTag === "all" ? state.items : state.items.filter((i) => (i.tags || []).includes(state.selectedTag));
+      const counts = Object.fromEntries(COLUMNS.map((c) => [c.id, 0]));
+      base.forEach((i) => { counts[i.status] = (counts[i.status] ?? 0) + 1; });
+      $("kpiStrip").innerHTML = COLUMNS.map((c) => {
+        const active = state.selectedStatus === c.id;
+        return `<button data-kpi="${c.id}" class="text-left bg-[var(--card)] border ${active ? "border-[var(--primary)] ring-1 ring-[var(--primary)]/35" : "border-[var(--border)] hover:border-[var(--primary)]/45"} rounded-xl px-3.5 py-2.5 flex items-center justify-between transition">
+          <div><div class="text-xs text-[var(--muted-foreground)]">${c.label}</div><div class="text-lg font-semibold tabular-nums mt-0.5">${counts[c.id]}</div></div>
+          <span class="w-2 h-2 rounded-full" style="background:${c.tone}"></span>
+        </button>`;
+      }).join("");
+      $("kpiStrip").querySelectorAll("[data-kpi]").forEach((b) => b.addEventListener("click", () => {
+        const s = b.getAttribute("data-kpi");
+        state.selectedStatus = state.selectedStatus === s ? null : s;
+        renderBoard();
+      }));
+
+      const items = getFiltered();
+      const box = $("boardContainer");
       if (!items.length) {
-        container.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-10 text-center text-xs text-[var(--muted-foreground)]">没有匹配的事项，试试清除筛选。</div>`;
+        box.className = "";
+        box.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-12 text-center text-xs text-[var(--muted-foreground)]">当前筛选下暂无事项</div>`;
         return;
       }
 
-      if (!state.groupByLane) {
-        container.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 items-start";
-        container.innerHTML = COLUMNS.map((col) => {
-          const colItems = items.filter((it) => it.status === col.id);
-          return `
-            <div class="bg-[var(--card)]/55 border border-[var(--border)] rounded-2xl p-2.5 space-y-2.5 min-w-0">
-              <div class="flex items-center justify-between px-0.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${col.tone}"></span>
-                  <h3 class="text-xs font-semibold truncate">${col.label}</h3>
-                  <span class="text-xs font-mono text-[var(--muted-foreground)]">${colItems.length}</span>
-                </div>
-              </div>
-              <div class="space-y-2.5">
-                ${colItems.length ? colItems.map(renderCardHtml).join("") : `<div class="rounded-xl border border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted-foreground)]">暂无</div>`}
-              </div>
-            </div>
-          `;
-        }).join("");
-      } else {
-        container.className = "space-y-3";
-        const lanes = Array.from(new Set(items.map((i) => i.lane)));
-        container.innerHTML = lanes.map((lane) => {
-          const laneItems = items.filter((i) => i.lane === lane);
-          return `
-            <div class="bg-[var(--card)]/55 border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-mono font-semibold">${escapeHtml(lane)}</span>
-                <div class="flex items-center gap-1.5">${(laneItems[0]?.tags || []).map((tg) => `<span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">${escapeHtml(tg)}</span>`).join("")}</div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${laneItems.map(renderCardHtml).join("")}</div>
-            </div>
-          `;
-        }).join("");
-      }
-
-      container.querySelectorAll("[data-stop-card]").forEach((el) => el.addEventListener("click", (e) => e.stopPropagation()));
-      container.querySelectorAll("[data-resend-im]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const it = state.items.find((x) => x.id === Number(btn.getAttribute("data-resend-im")));
-          if (!it) return;
-          state.seq += 1;
-          pushImNotice(it.status === "ask" ? "待拍板" : "交付回执", it, `${it.title}（补推提醒）`);
-          renderAll();
-          showToast(`已补推大象 IM：${it.lane}`);
-        });
-      });
-      container.querySelectorAll("[data-ask-item]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          handleAskDecision(Number(btn.getAttribute("data-ask-item")), Number(btn.getAttribute("data-ask-choice")));
-        });
-      });
-      container.querySelectorAll("[data-receipt-item]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          handleReceiptDecision(Number(btn.getAttribute("data-receipt-item")), btn.getAttribute("data-receipt-action"));
-        });
-      });
-      container.querySelectorAll("[data-verify-done]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          completeVerification(Number(btn.getAttribute("data-verify-done")));
-        });
-      });
-      container.querySelectorAll("[data-open-id]").forEach((card) => {
-        card.addEventListener("click", () => openDrawer(Number(card.getAttribute("data-open-id"))));
-      });
-    }
-
-    // =========================================================================
-    // 5. Slide-over Drawer (Ask / Delivery Receipt w/ PR + Test + Diff / Why)
-    // =========================================================================
-    function openDrawer(itemId) {
-      const it = state.items.find((x) => x.id === itemId);
-      if (!it) return;
-      state.activeItemId = itemId;
-
-      const statusMeta = COLUMNS.find((c) => c.id === it.status);
-      $("drawerRunBadge").textContent = `第 ${it.runId} 轮`;
-      $("drawerLaneBadge").textContent = it.lane;
-      $("drawerStageBadge").textContent = statusMeta.label;
-      $("drawerStageBadge").style.background = `color-mix(in srgb, ${statusMeta.tone} 16%, transparent)`;
-      $("drawerStageBadge").style.color = statusMeta.tone;
-      $("drawerTitle").textContent = it.title;
-      $("drawerSummary").textContent = it.summary;
-
-      const imBadge = $("drawerImBadge");
-      if (it.imPushed && (it.status === "ask" || it.status === "receipt")) {
-        imBadge.classList.remove("hidden");
-        imBadge.textContent = `已推大象 ${it.imPushed.at}`;
-      } else {
-        imBadge.classList.add("hidden");
-      }
-
-      const pending = getPendingQueue();
-      $("nextPendingBtn").classList.toggle("hidden", pending.length <= 1 && !pending.some((p) => p.id !== itemId));
-
-      $("drawerMeta").innerHTML = `
-        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">类型</div><div class="font-medium mt-0.5">${escapeHtml(it.kind)}</div></div>
-        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">项目</div><div class="font-mono font-medium mt-0.5 truncate">${escapeHtml((it.tags || []).join(","))}</div></div>
-        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">Agent</div><div class="font-medium mt-0.5 truncate">${escapeHtml(it.agent)}</div></div>
-        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2"><div class="text-[var(--muted-foreground)]">用量 / hops</div><div class="font-mono font-medium mt-0.5">${escapeHtml(it.tokens)} · ${it.hops}/8</div></div>
-      `;
-
-      // 待拍板 Box
-      const aBox = $("drawerAskBox");
-      if (it.status === "ask" && it.ask) {
-        aBox.classList.remove("hidden");
-        aBox.innerHTML = `
-          <div class="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 p-4 space-y-3 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-[var(--warning)]">待拍板 · 卡片 #${it.ask.cardId}</span>
-              <span class="text-[var(--muted-foreground)]">已推大象 · 零消耗挂起</span>
-            </div>
-            <div class="text-[var(--muted-foreground)]">${escapeHtml(it.ask.reason)}</div>
-            <div class="font-medium text-[var(--foreground)]">${escapeHtml(it.ask.question)}</div>
-            <div class="space-y-1.5">
-              ${it.ask.options.map((opt, idx) => `
-                <button data-da-choice="${idx}" class="w-full text-left px-3 py-2 rounded-lg border transition flex items-center justify-between gap-2 ${
-                  idx === it.ask.recommend
-                    ? "bg-[var(--warning)] text-[#1f1608] border-[var(--warning)] font-medium hover:opacity-90"
-                    : "bg-[var(--card)] border-[var(--border)] hover:border-[var(--warning)]"
-                }">
-                  <span>${idx + 1}. ${escapeHtml(opt)}</span>
-                  ${idx === it.ask.recommend ? `<span class="text-xs shrink-0">推荐</span>` : ""}
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        `;
-        aBox.querySelectorAll("[data-da-choice]").forEach((btn) => {
-          btn.addEventListener("click", () => handleAskDecision(it.id, Number(btn.getAttribute("data-da-choice"))));
-        });
-      } else {
-        aBox.classList.add("hidden"); aBox.innerHTML = "";
-      }
-
-      // 交付回执 Box (PR link + Test Report + Expandable Diff + Risk/Rollback)
-      const rBox = $("drawerReceiptBox");
-      if (it.receipt) {
-        const r = it.receipt;
-        const isDiffOpen = state.diffExpandedMap[it.id] !== undefined ? state.diffExpandedMap[it.id] : !r.isLargeChange;
-        rBox.classList.remove("hidden");
-        rBox.innerHTML = `
-          <div class="rounded-xl border border-[var(--error)]/45 bg-[var(--error)]/6 p-4 space-y-3.5 text-xs">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="font-semibold text-[var(--error)]">交付回执 · 卡片 #${r.cardId}</span>
-                ${r.isLargeChange ? `<span class="px-1.5 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">大改动 · 多仓库</span>` : ""}
-              </div>
-              <a href="${escapeHtml(r.prUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono text-[var(--link, var(--primary))] hover:border-[var(--primary)] transition">
-                ${escapeHtml(r.repoChanges ? `${r.repoChanges.length} 仓库主 PR` : r.prNumber)} · 打开 ↗
-              </a>
-            </div>
-            <div class="font-mono text-[var(--muted-foreground)]">${escapeHtml(r.branch)}</div>
-
-            <!-- 0. Detail Links (Internal Wiki / Load Test / Monitoring / SQL) -->
-            ${r.detailLinks?.length ? `
-              <div class="space-y-1.5">
-                <span class="font-medium text-[var(--foreground)]">详情文档链接（内网 Wiki / 报告）</span>
-                <div class="flex flex-wrap gap-1.5">
-                  ${r.detailLinks.map((lnk) => `
-                    <a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--link, var(--primary))] hover:border-[var(--primary)] transition">
-                      <span>${escapeHtml(lnk.label)}</span>
-                      <span class="opacity-70">↗</span>
-                    </a>
-                  `).join("")}
-                </div>
-              </div>
-            ` : ""}
-
-            <!-- 1. Test Report -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="font-medium text-[var(--foreground)]">1. 测试报告</span>
-                <span class="text-[var(--success)] font-medium">${escapeHtml(r.coverage)}</span>
-              </div>
-              ${r.tests.map((t) => `
-                <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-2 flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="font-mono text-[var(--foreground)] truncate">${escapeHtml(t.cmd)}</div>
-                    <div class="text-[var(--muted-foreground)] mt-0.5">${escapeHtml(t.detail)} · ${escapeHtml(t.dur)}</div>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] shrink-0 font-medium">通过</span>
-                </div>
-              `).join("")}
-              <div class="text-[var(--warning)] bg-[var(--warning)]/10 border border-[var(--warning)]/30 rounded-lg px-2.5 py-2">
-                未覆盖项：${escapeHtml(r.uncovered)}
-              </div>
-            </div>
-
-            <!-- 2. Multi-Repo Summary & Diff Preview -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-medium text-[var(--foreground)]">2. 变更概览与 Diff <span class="font-mono text-[var(--muted-foreground)] font-normal">${escapeHtml(r.diffStat)}</span></span>
-                <button id="toggleDiffBtn" class="text-[var(--primary)] hover:underline shrink-0">${isDiffOpen ? "收起核心 Diff" : "展开核心 Diff"}</button>
-              </div>
-
-              ${r.repoChanges?.length ? `
-                <div class="space-y-1.5">
-                  ${r.repoChanges.map((rc) => `
-                    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-2 flex items-start justify-between gap-2">
-                      <div class="min-w-0 space-y-0.5">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="font-mono font-semibold text-[var(--foreground)]">${escapeHtml(rc.repo)}</span>
-                          <span class="px-1.5 py-0.5 rounded text-xs ${rc.risk === "高" ? "bg-[var(--error)]/15 text-[var(--error)]" : "bg-[var(--warning)]/15 text-[var(--warning)]"}">风险:${escapeHtml(rc.risk)}</span>
-                          <span class="text-[var(--success)]">CI ${escapeHtml(rc.ci)}</span>
-                        </div>
-                        <div class="text-[var(--muted-foreground)]">${escapeHtml(rc.note)}</div>
-                        <div class="font-mono text-[var(--muted-foreground)]">${escapeHtml(rc.stat)}</div>
-                      </div>
-                      <a href="${escapeHtml(rc.url)}" target="_blank" rel="noopener" class="px-2 py-1 rounded-md border border-[var(--border)] font-mono text-[var(--link, var(--primary))] hover:border-[var(--primary)] shrink-0 transition">
-                        ${escapeHtml(rc.pr)} ↗
-                      </a>
-                    </div>
-                  `).join("")}
-                </div>
-              ` : ""}
-
-              <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2 font-mono space-y-0.5 text-[var(--muted-foreground)]">
-                ${r.files.map((f) => `<div class="truncate">${escapeHtml(f)}</div>`).join("")}
-              </div>
-
-              ${isDiffOpen ? `
-                <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 font-mono text-xs overflow-x-auto leading-5">
-                  ${r.diffPreview.map((line) => {
-                    const cls = line.startsWith("+") && !line.startsWith("+++") ? "diff-add"
-                              : line.startsWith("-") && !line.startsWith("---") ? "diff-del"
-                              : "text-[var(--muted-foreground)]";
-                    return `<div class="${cls} px-1 whitespace-pre">${escapeHtml(line)}</div>`;
-                  }).join("")}
-                </div>
-              ` : r.isLargeChange ? `
-                <div class="text-[var(--muted-foreground)] bg-[var(--card)] border border-dashed border-[var(--border)] rounded-lg px-2.5 py-2">
-                  改动较大（多仓库），默认折叠内联 Diff；建议按上方仓库链接全屏 Review，或点「展开核心 Diff」抽样查看关键片段。
-                </div>
-              ` : ""}
-            </div>
-
-            <!-- 3. Launch SOP (Required for Production Changes) -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-medium text-[var(--foreground)]">3. 上线 SOP</span>
-                ${r.sop?.isProdChange ? `<span class="px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] font-medium">涉及线上变更 · 必检</span>` : `<span class="text-[var(--muted-foreground)]">无线上变更</span>`}
-              </div>
-              ${r.sop ? `
-                <div class="bg-[var(--card)] border ${r.sop.isProdChange ? "border-[var(--error)]/35" : "border-[var(--border)]"} rounded-lg p-3 space-y-2 leading-relaxed">
-                  <div><span class="font-medium text-[var(--foreground)]">变更内容：</span><span class="text-[var(--muted-foreground)]">${escapeHtml(r.sop.change)}</span></div>
-                  <div><span class="font-medium text-[var(--foreground)]">影响范围：</span><span class="text-[var(--muted-foreground)]">${escapeHtml(r.sop.impact)}</span></div>
-                  <div><span class="font-medium text-[var(--foreground)]">上线步骤：</span><span class="text-[var(--muted-foreground)]">${escapeHtml(r.sop.rollout)}</span></div>
-                  <div><span class="font-medium text-[var(--foreground)]">监控告警：</span><span class="text-[var(--muted-foreground)]">${escapeHtml(r.sop.monitoring)}</span></div>
-                  <div><span class="font-medium text-[var(--error)]">回滚方案：</span><span class="text-[var(--foreground)]">${escapeHtml(r.sop.rollback)}</span></div>
-                </div>
-              ` : `
-                <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 space-y-1.5 leading-relaxed">
-                  <div><span class="text-[var(--muted-foreground)]">风险评估：</span>${escapeHtml(r.risk)}</div>
-                  <div><span class="text-[var(--muted-foreground)]">回滚方案：</span>${escapeHtml(r.rollback)}</div>
-                </div>
-              `}
-              <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-2 leading-relaxed">
-                <div><span class="text-[var(--muted-foreground)]">CI / 审查：</span>${escapeHtml(r.ciStatus)} · ${escapeHtml(r.reviewStatus)}</div>
-                <div><span class="text-[var(--muted-foreground)]">批准后动作：</span>${escapeHtml(r.nextActions)}</div>
-              </div>
-            </div>
-
-            ${it.status === "receipt" ? `
-              <div class="space-y-2 pt-1">
-                <button data-dr-action="deploy" class="w-full px-3 py-2 rounded-lg font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-                  1. 已核对测试与上线 SOP · 批准 Merge 并上线
-                </button>
-                <div class="grid grid-cols-2 gap-2">
-                  <button data-dr-action="merge_only" class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">2. 仅 Merge 暂不上线</button>
-                  <button data-dr-action="reject" class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--error)] hover:text-[var(--error)] transition">3. 打回修改</button>
-                </div>
-              </div>
-            ` : ""}
-          </div>
-        `;
-        $("toggleDiffBtn")?.addEventListener("click", () => { state.diffExpandedMap[it.id] = !isDiffOpen; openDrawer(it.id); });
-        rBox.querySelectorAll("[data-dr-action]").forEach((btn) => {
-          btn.addEventListener("click", () => handleReceiptDecision(it.id, btn.getAttribute("data-dr-action")));
-        });
-      } else {
-        rBox.classList.add("hidden"); rBox.innerHTML = "";
-      }
-
-      // Verifying Box
-      const vBox = $("drawerVerifyBox");
-      if (it.status === "verifying" && it.verify) {
-        vBox.classList.remove("hidden");
-        vBox.innerHTML = `
-          <div class="rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/8 p-4 space-y-3 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-semibold text-[var(--primary)]">四态闭环核对</span>
-              <span class="font-mono text-[var(--muted-foreground)]">SHA ${escapeHtml(it.verify.sha)}</span>
-            </div>
-            <div class="space-y-1.5">
-              ${it.verify.checks.map((c) => `
-                <div class="flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full ${c.ok ? "bg-[var(--success)]" : "bg-[var(--warning)] pulse-dot"}"></span>
-                  <span class="${c.ok ? "text-[var(--foreground)]" : "text-[var(--muted-foreground)]"}">${escapeHtml(c.label)}</span>
-                </div>
-              `).join("")}
-            </div>
-            <button id="drawerVerifyDone" class="w-full px-3 py-2 rounded-lg font-medium bg-[var(--success)] text-[#ffffff] hover:opacity-90 transition">
-              确认线上核对通过 → 标记已交付
-            </button>
-          </div>
-        `;
-        $("drawerVerifyDone").addEventListener("click", () => completeVerification(it.id));
-      } else {
-        vBox.classList.add("hidden"); vBox.innerHTML = "";
-      }
-
-      // Why Timeline
-      const tl = it.timeline || [];
-      $("drawerSeqRange").textContent = `seq #${tl[0]?.seq ?? state.seq} → #${tl[tl.length - 1]?.seq ?? state.seq}`;
-      const dotColor = (k) => {
-        if (k === "receipt") return "var(--error)";
-        if (k === "ask") return "var(--warning)";
-        if (k === "done") return "var(--success)";
-        if (k === "claim" || k === "answer" || k === "im") return "var(--primary)";
-        return "var(--muted-foreground)";
-      };
-      $("drawerTimeline").innerHTML = tl.map((ev, i) => `
-        <div class="flex gap-3">
-          <div class="flex flex-col items-center">
-            <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background:${dotColor(ev.kind)}"></span>
-            ${i < tl.length - 1 ? `<span class="w-px flex-1 bg-[var(--border)] my-1"></span>` : ""}
-          </div>
-          <div class="pb-3 min-w-0">
-            <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] font-mono">
-              <span>${escapeHtml(ev.at)}</span>
-              <span>#${ev.seq}</span>
-            </div>
-            <p class="text-xs leading-relaxed mt-0.5 text-[var(--foreground)]">${escapeHtml(ev.text)}</p>
-          </div>
-        </div>
-      `).join("");
-
-      $("drawerBackdrop").classList.remove("hidden");
-      requestAnimationFrame(() => {
-        $("drawerBackdrop").classList.remove("opacity-0");
-        $("whyDrawer").classList.remove("translate-x-full");
-      });
-    }
-
-    function openImDrawer() {
-      $("imLogList").innerHTML = state.imLogs.length ? state.imLogs.map((l) => `
-        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3 space-y-1.5">
+      const cardHtml = (it) => {
+        const meta = COLUMNS.find((c) => c.id === it.status);
+        const isPending = it.status === "ask" || it.status === "receipt";
+        return `<article data-open="${esc(it.id)}" class="bg-[var(--card)] border ${it.status === "receipt" ? "border-[var(--error)]/50" : it.status === "ask" ? "border-[var(--warning)]/50" : "border-[var(--border)]"} rounded-xl p-3 space-y-2 hover:border-[var(--primary)]/60 transition cursor-pointer">
           <div class="flex items-center justify-between gap-2">
-            <span class="px-1.5 py-0.5 rounded font-medium ${l.kind === "待拍板" ? "bg-[var(--warning)]/15 text-[var(--warning)]" : "bg-[var(--error)]/15 text-[var(--error)]"}">${escapeHtml(l.kind)}</span>
-            <span class="font-mono text-[var(--muted-foreground)]">${escapeHtml(l.at)} · ${escapeHtml(l.id)}</span>
+            <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] truncate">${esc(it.lane)}</span>
+            <span class="text-xs text-[var(--muted-foreground)] shrink-0">${esc(it.updatedAt)}</span>
           </div>
-          <div class="font-mono text-[var(--primary)]">${escapeHtml(l.lane)}</div>
-          <div class="text-[var(--foreground)] leading-snug">${escapeHtml(l.title)}</div>
-          <div class="text-[var(--muted-foreground)]">状态：${escapeHtml(l.status)}</div>
-        </div>
-      `).join("") : `<div class="text-center text-[var(--muted-foreground)] py-10">暂无推送记录</div>`;
+          <h3 class="text-xs font-semibold leading-snug line-clamp-2">${esc(it.title)}</h3>
+          ${it.receipt ? `<div class="text-xs font-mono text-[var(--muted-foreground)] bg-[var(--background)] rounded-lg px-2 py-1 border border-[var(--border)] truncate">${esc(it.receipt.diffStat)}</div>` : ""}
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed line-clamp-2">${esc(it.summary)}</p>
+          <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5 truncate"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${meta.tone}"></span>${esc(it.agent)}</span>
+            <span class="font-mono text-[var(--primary)] shrink-0">${isPending ? "去拍板" : "why"} →</span>
+          </div>
+        </article>`;
+      };
 
-      $("drawerBackdrop").classList.remove("hidden");
-      requestAnimationFrame(() => {
-        $("drawerBackdrop").classList.remove("opacity-0");
-        $("imDrawer").classList.remove("translate-x-full");
-      });
+      if (!state.groupByLane) {
+        box.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 items-start";
+        box.innerHTML = COLUMNS.map((c) => {
+          const ci = items.filter((i) => i.status === c.id);
+          return `<div class="bg-[var(--card)]/55 border border-[var(--border)] rounded-2xl p-2.5 space-y-2 min-w-0">
+            <div class="flex items-center justify-between px-1"><span class="text-xs font-semibold inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${c.tone}"></span>${c.label}</span><span class="text-xs font-mono text-[var(--muted-foreground)]">${ci.length}</span></div>
+            <div class="space-y-2">${ci.length ? ci.map(cardHtml).join("") : `<div class="py-6 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">暂无</div>`}</div>
+          </div>`;
+        }).join("");
+      } else {
+        box.className = "space-y-3";
+        const lanes = [...new Set(items.map((i) => i.lane))];
+        box.innerHTML = lanes.map((lane) => {
+          const li = items.filter((i) => i.lane === lane);
+          return `<div class="bg-[var(--card)]/55 border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between"><span class="text-xs font-mono font-semibold">${esc(lane)}</span><span class="text-xs text-[var(--muted-foreground)]">${li.length} 轮</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">${li.map(cardHtml).join("")}</div>
+          </div>`;
+        }).join("");
+      }
+
+      box.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", () => {
+        const raw = el.getAttribute("data-open");
+        const found = state.items.find((x) => String(x.id) === raw);
+        if (found) openDrawer(found.id);
+      }));
     }
 
-    function closeAllDrawers() {
-      state.activeItemId = null;
+    function renderDetailHtml(it, inInbox = false) {
+      if (!it) return `<div class="h-full flex items-center justify-center text-xs text-[var(--muted-foreground)] py-20">所有待处理项已清空，干得漂亮。</div>`;
+      const meta = COLUMNS.find((c) => c.id === it.status);
+      const r = it.receipt;
+      const isDiffOpen = state.diffOpenMap[it.id] !== undefined ? state.diffOpenMap[it.id] : !(r?.isLargeChange);
+      const links = r?.detailLinks || (it.card?.links || []).map((u, idx) => ({ label: `链接 ${idx + 1}`, url: u }));
+
+      return `<div class="space-y-5 text-xs">
+        <!-- Header info -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded font-medium" style="background:color-mix(in srgb,${meta.tone} 16%,transparent);color:${meta.tone}">${meta.label}</span>
+            <span class="font-mono px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">${esc(it.lane)}</span>
+            <span class="text-[var(--muted-foreground)]">${esc(it.sourceName)} · ${esc(it.agent)} · ${esc(it.tokens)}</span>
+            ${it.runId && (it.status === "active" || it.status === "queued") ? `<button data-cancel-run="${it.runId}" class="ml-auto px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--error)] hover:text-[var(--error)] transition">停止本轮</button>` : ""}
+          </div>
+          ${inInbox ? `<h2 class="text-base font-semibold leading-snug">${esc(it.title)}</h2>` : ""}
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${linkify(it.summary)}</p>
+        </div>
+
+        <!-- External Wiki / PR Links -->
+        ${links.length ? `<div class="flex flex-wrap gap-1.5">${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--link,var(--primary))] hover:border-[var(--primary)] transition">${esc(l.label)} ↗</a>`).join("")}</div>` : ""}
+
+        <!-- Rich Receipt (PR Matrix + Test Report + Diff + SOP) -->
+        ${r ? `
+          <div class="space-y-3 border border-[var(--error)]/40 bg-[var(--error)]/5 rounded-xl p-4">
+            <div class="flex items-center justify-between"><span class="font-semibold text-[var(--error)]">交付回执证据包</span><span class="font-mono text-[var(--muted-foreground)]">${esc(r.diffStat)}</span></div>
+            ${r.repoChanges ? `<div class="space-y-1.5">${r.repoChanges.map((rc) => `
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0"><span class="font-mono font-semibold">${esc(rc.repo)}</span> <span class="text-[var(--success)] ml-1">CI ${esc(rc.ci)}</span> <span class="text-[var(--muted-foreground)] ml-1">${esc(rc.stat)}</span><div class="text-[var(--muted-foreground)] truncate mt-0.5">${esc(rc.note)}</div></div>
+                <a href="${esc(rc.url)}" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-[var(--border)] font-mono text-[var(--link,var(--primary))] shrink-0 hover:border-[var(--primary)]">${esc(rc.pr)} ↗</a>
+              </div>`).join("")}</div>` : ""}
+            <div class="space-y-1.5">
+              <div class="font-medium">测试报告</div>
+              ${r.tests.map((t) => `<div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2 flex items-center justify-between gap-2"><div><div class="font-mono">${esc(t.cmd)}</div><div class="text-[var(--muted-foreground)]">${esc(t.detail)} · ${esc(t.dur)}</div></div><span class="text-[var(--success)] font-medium shrink-0">通过</span></div>`).join("")}
+              <div class="text-[var(--warning)] bg-[var(--warning)]/10 border border-[var(--warning)]/30 rounded-lg px-3 py-2">未覆盖：${esc(r.uncovered)}</div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between"><span class="font-medium">核心 Diff</span><button data-toggle-diff="${esc(it.id)}" class="text-[var(--primary)] hover:underline">${isDiffOpen ? "收起" : "展开"}</button></div>
+              ${isDiffOpen ? `<div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 font-mono overflow-x-auto leading-5">${r.diffPreview.map((ln) => `<div class="${ln.startsWith("+") ? "diff-add" : ln.startsWith("-") ? "diff-del" : "text-[var(--muted-foreground)]"} px-1 whitespace-pre">${esc(ln)}</div>`).join("")}</div>`
+                : `<div class="text-[var(--muted-foreground)] bg-[var(--card)] border border-dashed border-[var(--border)] rounded-lg px-3 py-2">大改动默认折叠内联 Diff，建议通过上方 PR 链接全屏 Review。</div>`}
+            </div>
+            ${r.sop ? `<div class="bg-[var(--card)] border border-[var(--error)]/35 rounded-lg p-3 space-y-1.5 leading-relaxed">
+              <div class="font-semibold text-[var(--error)]">上线 SOP（线上变更必检）</div>
+              <div><span class="font-medium">变更内容：</span>${esc(r.sop.change)}</div>
+              <div><span class="font-medium">影响范围：</span>${esc(r.sop.impact)}</div>
+              <div><span class="font-medium">上线步骤：</span>${esc(r.sop.rollout)}</div>
+              <div><span class="font-medium">监控告警：</span>${esc(r.sop.monitoring)}</div>
+              <div><span class="font-medium text-[var(--error)]">回滚方案：</span>${esc(r.sop.rollback)}</div>
+            </div>` : ""}
+          </div>
+        ` : ""}
+
+        <!-- Decision Action Area (real POST /v1/cards/:id/answer) -->
+        ${it.card ? `
+          <div class="border border-[var(--border)] bg-[var(--background)]/60 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold">卡片 #${it.card.id} · ${esc(it.card.title)}</span>
+              <button data-resolve-id="${esc(it.id)}" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">直接结案</button>
+            </div>
+            ${!r && it.card.text ? `<div class="text-[var(--muted-foreground)] whitespace-pre-wrap leading-relaxed">${linkify(it.card.text)}</div>` : ""}
+            <div class="space-y-1.5">
+              ${(it.card.options || []).map((opt, idx) => `
+                <button data-ans-id="${esc(it.id)}" data-ans-idx="${idx}" class="w-full text-left px-3 py-2 rounded-lg border transition flex items-center justify-between gap-2 ${
+                  idx === it.card.recommend ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-medium hover:opacity-90" : "bg-[var(--card)] border-[var(--border)] hover:border-[var(--primary)]"
+                }">
+                  <span>${idx + 1}. ${esc(opt)}</span>
+                  <span class="opacity-80 shrink-0">${idx === it.card.recommend ? "推荐" : ""}</span>
+                </button>
+              `).join("")}
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <input id="customReplyInput" type="text" placeholder="或输入补充意见 / 打回原因…" class="flex-1 px-3 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+              <button data-ans-custom="${esc(it.id)}" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-medium shrink-0">发送</button>
+            </div>
+          </div>
+        ` : ""}
+
+        <!-- Real Why Timeline -->
+        <div class="space-y-2">
+          <div class="font-medium text-[var(--muted-foreground)]">why 时间线（事件溯源事实日志）</div>
+          ${it.timeline === null ? `<div class="text-[var(--muted-foreground)]">正在拉取 /v1/runs/${it.runId}/why…</div>`
+            : it.timeline.length ? it.timeline.map((ev, idx) => `
+              <div class="flex gap-3">
+                <div class="flex flex-col items-center"><span class="w-2 h-2 rounded-full mt-1.5 bg-[var(--primary)]"></span>${idx < it.timeline.length - 1 ? `<span class="w-px flex-1 bg-[var(--border)] my-1"></span>` : ""}</div>
+                <div class="pb-2.5"><div class="font-mono text-[var(--muted-foreground)]">${esc(ev.at)} · #${ev.seq}</div><div class="mt-0.5">${esc(ev.text)}</div></div>
+              </div>`).join("")
+            : `<div class="text-[var(--muted-foreground)]">暂无更多日志。</div>`}
+        </div>
+      </div>`;
+    }
+
+    function bindDetailActions(container) {
+      container.querySelectorAll("[data-ans-id]").forEach((btn) => btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-ans-id");
+        const found = state.items.find((x) => String(x.id) === id);
+        if (found) submitCardAnswer(found.id, Number(btn.getAttribute("data-ans-idx")));
+      }));
+      container.querySelectorAll("[data-ans-custom]").forEach((btn) => btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-ans-custom");
+        const val = container.querySelector("#customReplyInput")?.value || "";
+        if (!val.trim()) return;
+        const found = state.items.find((x) => String(x.id) === id);
+        if (found) submitCardAnswer(found.id, null, val);
+      }));
+      container.querySelectorAll("[data-resolve-id]").forEach((btn) => btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-resolve-id");
+        const found = state.items.find((x) => String(x.id) === id);
+        if (found) submitResolveCard(found.id);
+      }));
+      container.querySelectorAll("[data-cancel-run]").forEach((btn) => btn.addEventListener("click", () => {
+        cancelRun(Number(btn.getAttribute("data-cancel-run")));
+      }));
+      container.querySelectorAll("[data-toggle-diff]").forEach((btn) => btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-toggle-diff");
+        const found = state.items.find((x) => String(x.id) === id);
+        if (!found) return;
+        const cur = state.diffOpenMap[found.id] !== undefined ? state.diffOpenMap[found.id] : !(found.receipt?.isLargeChange);
+        state.diffOpenMap[found.id] = !cur;
+        if (state.tab === "inbox") renderInbox();
+        else openDrawer(found.id);
+      }));
+    }
+
+    function renderInbox() {
+      const pending = getPending();
+      if (pending.length && !pending.some((p) => p.id === state.activeId)) state.activeId = pending[0].id;
+      const list = $("inboxList");
+      list.innerHTML = pending.length ? pending.map((it) => {
+        const active = it.id === state.activeId;
+        return `<button data-inbox-id="${esc(it.id)}" class="w-full text-left px-4 py-3 space-y-1 transition ${active ? "bg-[var(--primary)]/10 border-l-2 border-[var(--primary)]" : "hover:bg-[var(--background)]"}">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-medium ${it.status === "receipt" ? "text-[var(--error)]" : "text-[var(--warning)]"}">${it.status === "receipt" ? "交付回执" : "待拍板"}</span>
+            <span class="font-mono text-[var(--muted-foreground)]">${esc(it.lane)}</span>
+          </div>
+          <div class="text-xs font-medium line-clamp-2">${esc(it.title)}</div>
+        </button>`;
+      }).join("") : `<div class="p-10 text-center text-xs text-[var(--muted-foreground)]">没有待处理的审批</div>`;
+      list.querySelectorAll("[data-inbox-id]").forEach((btn) => btn.addEventListener("click", async () => {
+        const found = state.items.find((x) => String(x.id) === btn.getAttribute("data-inbox-id"));
+        if (!found) return;
+        state.activeId = found.id;
+        renderInbox();
+        await ensureWhyLoaded(found);
+        renderInbox();
+      }));
+      const cur = pending.find((p) => p.id === state.activeId) || null;
+      const detail = $("inboxDetail");
+      detail.innerHTML = renderDetailHtml(cur, true);
+      bindDetailActions(detail);
+    }
+
+    function renderOps() {
+      const sp = state.raw?.spending || {};
+      $("spendingStrip").innerHTML = [
+        { label: "今日轮数 / Token", val: `${sp.today?.runs ?? "—"} 轮` },
+        { label: "近 7 天轮数", val: `${sp.week?.runs ?? "—"} 轮` },
+        { label: "近 7 天费用", val: sp.week?.cost != null ? `$${sp.week.cost.toFixed(2)}` : "—" },
+      ].map((x) => `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4"><div class="text-xs text-[var(--muted-foreground)]">${x.label}</div><div class="text-lg font-semibold mt-1 tabular-nums">${x.val}</div></div>`).join("");
+
+      const agents = state.raw?.agents || [];
+      $("agentsHealthList").innerHTML = agents.length ? agents.map((a) => `
+        <div class="flex items-center justify-between bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-2">
+          <div><div class="font-medium">${esc(a.name || a.id)} <span class="text-[var(--muted-foreground)] font-mono">(${esc(a.id)})</span></div>${a.limited ? `<div class="text-[var(--error)]">限流至 ${esc(a.limited.until)}</div>` : a.fallback ? `<div class="text-[var(--muted-foreground)]">替补：${esc(a.fallback)}</div>` : ""}</div>
+          <span class="px-2 py-0.5 rounded-full ${a.online ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--muted-foreground)]/15 text-[var(--muted-foreground)]"}">${a.online ? "在线" : "离线"}</span>
+        </div>`).join("") : `<div class="text-[var(--muted-foreground)] py-4">连接真实中台后显示 Agent 健康与限流状态。</div>`;
+
+      const channels = state.raw?.channels || [];
+      $("channelsHealthList").innerHTML = channels.length ? channels.map((c) => `
+        <div class="flex items-center justify-between bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-2">
+          <div><div class="font-medium">${esc(c.name || c.id)}</div>${c.lastFailure ? `<div class="text-[var(--error)]">最近失败：卡片 #${c.lastFailure.card}（${esc(c.lastFailure.error)}）</div>` : ""}</div>
+          <span class="px-2 py-0.5 rounded-full ${c.online ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--error)]/15 text-[var(--error)]"}">${c.online ? "在线" : "未连上"}</span>
+        </div>`).join("") : `<div class="text-[var(--muted-foreground)] py-4">连接真实中台后显示大象 IM 通道在线状态与投递失败告警。</div>`;
+
+      const lines = state.raw?.lines || [];
+      $("rulesControlList").innerHTML = lines.length ? lines.map((ln) => `
+        <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div><span class="font-medium">${esc(ln.name)}</span> ${ln.paused ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)]">已暂停</span>` : ""}</div>
+          <div class="flex items-center gap-1.5">
+            <button data-rule-act="${ln.paused ? "resume" : "pause"}" data-rule-name="${esc(ln.name)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)]">${ln.paused ? "恢复" : "暂停"}</button>
+            <button data-rule-act="run" data-rule-name="${esc(ln.name)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--primary)]">立即运行</button>
+          </div>
+        </div>`).join("") : `<div class="text-[var(--muted-foreground)] py-4">连接真实中台后可在此直接暂停 / 恢复 / 手动运行规则。</div>`;
+      $("rulesControlList").querySelectorAll("[data-rule-act]").forEach((btn) => btn.addEventListener("click", () => {
+        controlRule(btn.getAttribute("data-rule-name"), btn.getAttribute("data-rule-act"));
+      }));
+    }
+
+    function renderFlow() {
+      const svg = $("isoSvg");
+      const countBy = (fn) => state.items.filter(fn).length;
+      const cWT = countBy((i) => i.sourceKey === "wiki_table");
+      const cBG = countBy((i) => i.sourceKey === "bugs");
+      const cDX = countBy((i) => i.sourceKey === "daxiang_todo");
+      const cWD = countBy((i) => i.sourceKey === "wiki_doc");
+      const cAsk = countBy((i) => i.status === "ask");
+      const cRec = countBy((i) => i.status === "receipt");
+      const cDon = countBy((i) => i.status === "done");
+      const OX = 420, OY = 48;
+      const P = (x, y, z = 0) => [+(OX + (x - y) * 32).toFixed(1), +(OY + (x + y) * 17 - z * 21).toFixed(1)];
+      const pts = (arr) => arr.map((p) => p.join(",")).join(" ");
+      const box = (x, y, w, d, h, t, l, r) => `
+        <polygon points="${pts([P(x,y+d,0),P(x+w,y+d,0),P(x+w,y+d,h),P(x,y+d,h)])}" fill="${l}" stroke="var(--border)" stroke-width="0.8"/>
+        <polygon points="${pts([P(x+w,y+d,0),P(x+w,y,0),P(x+w,y,h),P(x+w,y+d,h)])}" fill="${r}" stroke="var(--border)" stroke-width="0.8"/>
+        <polygon points="${pts([P(x,y,h),P(x+w,y,h),P(x+w,y+d,h),P(x,y+d,h)])}" fill="${t}" stroke="var(--border)" stroke-width="0.8"/>`;
+      const arc = (a, b, lift = 40) => `M ${a[0]} ${a[1]} Q ${(a[0]+b[0])/2} ${Math.min(a[1],b[1])-lift} ${b[0]} ${b[1]}`;
+      const tri = (x, y, n, st, c) => n ? `<g class="float-soft" style="cursor:pointer" data-go-inbox="${st}"><polygon points="${x},${y-26} ${x-18},${y+5} ${x+18},${y+5}" fill="${c}" stroke="var(--card)" stroke-width="2"/><text x="${x}" y="${y-2}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${n}</text></g>` : "";
+      const pSrc = [P(1.1,2.2,1.3), P(1.1,4.7,1.5), P(1.1,7.2,1.2), P(1.1,9.7,1.7)];
+      const pAsk = P(5.1,5.05,0.9), pCl = P(8.9,2.7,1), pCx = P(8.9,5.7,1), pDl = P(8.9,8.7,1), pGt = P(13.15,6.7,1), pIm = P(6.65,10.85,1.1), pIs = P(16.5,3.5,1);
+      const flows = [
+        [pSrc[0],pAsk,"var(--primary)"], [pSrc[1],pAsk,"var(--error)"], [pSrc[2],pAsk,"var(--primary)"], [pSrc[3],pAsk,"var(--warning)"],
+        [pAsk,pCl,"var(--primary)"], [pAsk,pCx,"var(--primary)"], [pCl,pGt,"var(--error)"], [pCx,pGt,"var(--error)"],
+        [pAsk,pIm,"var(--warning)"], [pGt,pIm,"var(--error)"], [pGt,pDl,"var(--success)"], [pGt,pIs,"var(--success)"],
+      ];
+      svg.innerHTML = `
+        <polygon points="${pts([P(0,11.2,0),P(10.6,11.2,0),P(10.6,11.2,-0.5),P(0,11.2,-0.5)])}" fill="var(--border)"/>
+        <polygon points="${pts([P(10.6,11.2,0),P(10.6,0,0),P(10.6,0,-0.5),P(10.6,11.2,-0.5)])}" fill="var(--muted-foreground)" fill-opacity="0.25"/>
+        <polygon points="${pts([P(0,0),P(10.6,0),P(10.6,11.2),P(0,11.2)])}" fill="var(--card)" stroke="var(--border)" stroke-width="1.2"/>
+        <polygon points="${pts([P(2.6,2.7),P(7.7,2.7),P(7.7,8.3),P(2.6,8.3)])}" fill="var(--background)" fill-opacity="0.7" stroke="var(--muted-foreground)" stroke-width="1.4" stroke-dasharray="6 5"/>
+        <text x="${P(5.1,7.75)[0]}" y="${P(5.1,7.75)[1]}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--foreground)">AGENT 自动化中台</text>
+        ${box(0.55,1.6,1.05,1.05,1.3,"var(--card)","var(--primary)","var(--primary)")}
+        <text x="${P(1.07,2.12,1.3)[0]}" y="${P(1.07,2.12,1.3)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">表${cWT}</text>
+        ${box(0.55,4.1,1.05,1.05,1.55,"var(--card)","#3b4252","#2e3440")}
+        <text x="${P(1.07,4.62,1.55)[0]}" y="${P(1.07,4.62,1.55)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--error)">B${cBG}</text>
+        ${box(0.55,6.6,1.05,1.05,1.2,"var(--card)","var(--success)","#1f8c5b")}
+        <text x="${P(1.07,7.12,1.2)[0]}" y="${P(1.07,7.12,1.2)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">待${cDX}</text>
+        ${box(0.65,9.0,0.92,0.92,1.9,"var(--warning)","#d98c2b","#b8731e")}
+        <text x="${P(1.1,9.46,1.9)[0]}" y="${P(1.1,9.46,1.9)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#231709">W${cWD}</text>
+        ${box(4.2,4.65,1.9,0.9,0.72,"var(--warning)","#d9922b","#b97719")}
+        <text x="${P(5.15,5.1,0.62)[0]}" y="${P(5.15,5.1,0.62)[1]+2}" text-anchor="middle" font-size="12" font-weight="700" fill="#231709">待拍板</text>
+        ${tri(pAsk[0],pAsk[1]-18,cAsk,"ask","var(--warning)")}
+        <polygon points="${pts([P(5.2,9.6,0.28),P(8.1,9.6,0.28),P(8.1,12.1,0.28),P(5.2,12.1,0.28)])}" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
+        ${box(6.1,10.2,1.15,1.1,0.9,"var(--card)","var(--primary)","var(--primary)")}
+        <text x="${P(6.67,10.75,0.85)[0]}" y="${P(6.67,10.75,0.85)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">大象</text>
+        ${box(8.6,1.8,1.4,1.75,1.2,"var(--card)","var(--primary)","var(--primary)")}
+        <text x="${P(9.3,2.68,1.2)[0]}" y="${P(9.3,2.68,1.2)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">Claude</text>
+        ${box(8.6,4.8,1.4,1.75,1.2,"var(--card)","var(--foreground)","var(--muted-foreground)")}
+        <text x="${P(9.3,5.68,1.2)[0]}" y="${P(9.3,5.68,1.2)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--background)">Codex</text>
+        ${box(8.6,7.8,1.4,1.75,1.2,"var(--card)","var(--success)","#1f8c5b")}
+        <text x="${P(9.3,8.68,1.2)[0]}" y="${P(9.3,8.68,1.2)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">CI</text>
+        <polygon points="${pts([P(11.8,5.2,0.25),P(14.5,5.2,0.25),P(14.5,8.3,0.25),P(11.8,8.3,0.25)])}" fill="var(--card)" stroke="var(--error)" stroke-width="1.8" stroke-dasharray="5 3"/>
+        ${box(12.5,6.1,1.35,1.15,0.78,"var(--card)","var(--error)","#c0392b")}
+        <text x="${P(13.18,6.68,0.82)[0]}" y="${P(13.18,6.68,0.82)[1]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">交付回执</text>
+        ${tri(pGt[0],pGt[1]-18,cRec,"receipt","var(--error)")}
+        <polygon points="${pts([P(15.2,1.3,0.35),P(18.2,1.3,0.35),P(18.2,5.3,0.35),P(15.2,5.3,0.35)])}" fill="var(--card)" stroke="var(--border)" stroke-width="1.2"/>
+        <text x="${P(16.7,3.3,0.4)[0]}" y="${P(16.7,3.3,0.4)[1]}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">已交付 ${cDon}</text>
+        <g pointer-events="none">${flows.map(([a,b,c],i)=>{const d=arc(a,b,i===9?-18:36);return `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-opacity="0.7" class="flow-dash"/><circle r="3.5" fill="${c}"><animateMotion dur="${2+(i%3)*0.4}s" repeatCount="indefinite" path="${d}"/></circle>`;}).join("")}</g>
+      `;
+      svg.querySelectorAll("[data-go-inbox]").forEach((el) => el.addEventListener("click", () => {
+        state.tab = "inbox"; renderAll();
+      }));
+    }
+
+    async function openDrawer(id) {
+      const it = state.items.find((x) => x.id === id);
+      if (!it) return;
+      state.activeId = id;
+      $("drawerHeader").innerHTML = `<div class="text-xs font-mono text-[var(--muted-foreground)] mb-0.5">${esc(it.lane)} · ${it.runId ? `第 ${it.runId} 轮` : "外部卡片"}</div><h3 class="text-sm font-semibold leading-snug">${esc(it.title)}</h3>`;
+      $("drawerBody").innerHTML = renderDetailHtml(it, false);
+      bindDetailActions($("drawerBody"));
+      $("drawerBackdrop").classList.remove("hidden");
+      requestAnimationFrame(() => { $("drawerBackdrop").classList.remove("opacity-0"); $("detailDrawer").classList.remove("translate-x-full"); });
+      await ensureWhyLoaded(it);
+      if (state.activeId === id) {
+        $("drawerBody").innerHTML = renderDetailHtml(it, false);
+        bindDetailActions($("drawerBody"));
+      }
+    }
+
+    function closeDrawer() {
       $("drawerBackdrop").classList.add("opacity-0");
-      $("whyDrawer").classList.add("translate-x-full");
-      $("imDrawer").classList.add("translate-x-full");
+      $("detailDrawer").classList.add("translate-x-full");
       setTimeout(() => $("drawerBackdrop").classList.add("hidden"), 200);
     }
 
-    // =========================================================================
-    // 6. Decisions & State Flow
-    // =========================================================================
-    function handleAskDecision(itemId, choiceIdx) {
-      const it = state.items.find((x) => x.id === itemId);
-      if (!it || !it.ask) return;
-      const chosen = it.ask.options[choiceIdx] || `选项 ${choiceIdx + 1}`;
-      state.seq += 1;
-      it.timeline.push({ seq: state.seq, at: nowTime(), kind: "answer", text: `本人拍板「待拍板」#${it.ask.cardId}：${chosen}` });
-      resolveImLog(it.lane);
-      state.seq += 1;
-      it.timeline.push({ seq: state.seq, at: nowTime(), kind: "claim", text: `续接原会话（${it.agent}）开始编码与自测` });
-      it.status = "active";
-      it.summary = `已拍板「${chosen}」，正在原会话中改代码并跑单测，完成后将生成交付回执。`;
-      it.ask = null;
-      it.updatedAt = "刚刚";
-      renderAll();
-      if (state.activeItemId === itemId) openDrawer(itemId);
-      showToast(`已拍板，已续接 ${it.agent}`);
-    }
-
-    function handleReceiptDecision(itemId, action) {
-      const it = state.items.find((x) => x.id === itemId);
-      if (!it || !it.receipt) return;
-      const labelMap = { deploy: "批准 Merge 并上线", merge_only: "仅 Merge 暂不上线", reject: "打回修改" };
-      state.seq += 1;
-      it.timeline.push({ seq: state.seq, at: nowTime(), kind: "answer", text: `本人拍板「交付回执」#${it.receipt.cardId}：${labelMap[action]}` });
-      resolveImLog(it.lane);
-      it.updatedAt = "刚刚";
-      if (action === "reject") {
-        it.status = "active";
-        it.summary = "已打回修改，正在原会话按意见调整后重新提交付回执。";
-        it.receipt = null;
-        showToast("已打回修改");
-      } else {
-        const sha = Math.random().toString(16).slice(2, 9);
-        it.status = "verifying";
-        it.agent = "Delivery CI";
-        it.agentKey = "delivery";
-        it.summary = action === "deploy"
-          ? `已 Merge ${it.receipt.prNumber}（${sha}），正在部署并核对线上 /healthz 版本。`
-          : `已仅 Merge ${it.receipt.prNumber}（${sha}），等待发布窗口。`;
-        it.verify = {
-          sha,
-          checks: [
-            { label: `代码态：${it.receipt.prNumber} 已合并（${sha}）`, ok: true },
-            { label: action === "deploy" ? "发布态：部署流水线运行中…" : "发布态：按决定暂不上线", ok: action !== "deploy" },
-            { label: "运行态：线上 /healthz SHA 核对一致", ok: false },
-            { label: "收尾态：关闭原 Issue 并 resolve 卡片", ok: false }
-          ]
-        };
-        showToast(action === "deploy" ? "已批准 Merge 并上线" : "已仅 Merge");
-      }
-      renderAll();
-      if (state.activeItemId === itemId) openDrawer(itemId);
-    }
-
-    function completeVerification(itemId) {
-      const it = state.items.find((x) => x.id === itemId);
-      if (!it) return;
-      state.seq += 1;
-      const sha = it.verify?.sha || "verified";
-      it.timeline.push({ seq: state.seq, at: nowTime(), kind: "done", text: `四态闭环完成：线上版本核对为 ${sha}` });
-      it.status = "done";
-      it.updatedAt = "刚刚";
-      it.summary = `四态闭环已确认（${sha}），原 Issue 与待办卡片已收尾。`;
-      it.verify = null;
-      renderAll();
-      if (state.activeItemId === itemId) openDrawer(itemId);
-      showToast(`${it.lane} 已交付`);
-    }
-
-    function simulateNewEvent() {
-      state.seq += 1;
-      const num = 230 + Math.floor(Math.random() * 60);
-      const isAsk = state.seq % 2 === 0;
-      const item = {
-        id: Date.now(), runId: state.seq, status: isAsk ? "ask" : "queued",
-        kind: isAsk ? "Bug" : "需求", tags: [isAsk ? "api-core" : "web-app"],
-        lane: `${isAsk ? "api-core" : "web-app"}#${num}`,
-        rule: isAsk ? "处理线上告警" : "处理 issue",
-        agent: isAsk ? "Claude Code" : "Codex", agentKey: isAsk ? "claude" : "codex",
-        sourceKey: isAsk ? "bugs" : "wiki_table", sourceName: isAsk ? "Bugs 列表" : "Wiki 表格",
-        title: isAsk ? "缓存穿透导致 DB QPS 抖动，需确认限流阈值" : "列表页增加批量导出已选记录按钮",
-        summary: isAsk ? "命中 askFirst：涉及线上限流策略变更，已推送大象 IM。" : "新事件已入队，等待空闲工位。",
-        tokens: isAsk ? "6.2k" : "—", cost: isAsk ? "$0.03" : "—", updatedAt: "刚刚", hops: 1,
-        timeline: [{ seq: state.seq, at: nowTime(), kind: isAsk ? "ask" : "event", text: isAsk ? "命中红线进入「待拍板」" : "新事件入队 queued" }]
-      };
-      if (isAsk) {
-        item.ask = {
-          cardId: 40 + state.seq % 30,
-          reason: "涉及线上限流策略变更（askFirst）",
-          question: "选择默认单用户 QPS 阈值：",
-          options: ["保守：20 req/s（防误伤）", "严格：5 req/s（优先保 DB）"],
-          recommend: 0
-        };
-        pushImNotice("待拍板", item, item.title);
-      }
-      state.items.unshift(item);
-      renderAll();
-      showToast(isAsk ? `新「待拍板」已推送大象 IM：${item.lane}` : `新事件入队：${item.lane}`);
-    }
-
-    // =========================================================================
-    // 7. Render & Event Wiring
-    // =========================================================================
     function renderAll() {
-      document.querySelectorAll(".view-tab").forEach((btn) => {
-        const active = btn.getAttribute("data-view") === state.view;
-        btn.className = `view-tab px-3 py-1.5 rounded-md text-xs font-medium transition ${
-          active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-        }`;
+      renderConnBadge();
+      const pendingCount = getPending().length;
+      const nb = $("navPendingBadge");
+      nb.textContent = pendingCount;
+      nb.classList.toggle("hidden", pendingCount === 0);
+
+      const isReady = state.mode === "live" || state.mode === "preview";
+      $("connectHero").classList.toggle("hidden", isReady);
+      $("previewBanner").classList.toggle("hidden", state.mode !== "preview");
+
+      document.querySelectorAll(".nav-tab").forEach((b) => {
+        const active = b.getAttribute("data-tab") === state.tab;
+        b.className = `nav-tab px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}`;
       });
-      $("flowSection").classList.toggle("hidden", state.view === "board");
-      $("boardSection").classList.toggle("hidden", state.view === "flow");
-      $("groupToggle").textContent = state.groupByLane ? "视图：按 lane 分组" : "视图：六列泳道";
-      renderFiltersAndKPIs();
-      renderIsometricFlow();
-      renderBoard();
+
+      $("tabBoard").classList.toggle("hidden", !isReady || state.tab !== "board");
+      $("tabInbox").classList.toggle("hidden", !isReady || state.tab !== "inbox");
+      $("tabFlow").classList.toggle("hidden", !isReady || state.tab !== "flow");
+      $("tabOps").classList.toggle("hidden", !isReady || state.tab !== "ops");
+
+      if (!isReady) return;
+      if (state.tab === "board") renderBoard();
+      if (state.tab === "inbox") renderInbox();
+      if (state.tab === "flow") renderFlow();
+      if (state.tab === "ops") renderOps();
     }
 
-    document.querySelectorAll(".view-tab").forEach((btn) => btn.addEventListener("click", () => { state.view = btn.getAttribute("data-view"); renderAll(); }));
-    $("searchInput").addEventListener("input", (e) => { state.search = e.target.value; renderFiltersAndKPIs(); renderBoard(); });
-    $("groupToggle").addEventListener("click", () => { state.groupByLane = !state.groupByLane; renderAll(); });
-    $("clearNodeFilter").addEventListener("click", () => { state.selectedNode = null; state.selectedStatus = null; renderAll(); });
-    $("resetAllFilters").addEventListener("click", () => { state.selectedTag = "all"; state.selectedNode = null; state.selectedStatus = null; state.search = ""; $("searchInput").value = ""; renderAll(); });
-    $("quickAskBtn").addEventListener("click", () => { state.selectedStatus = state.selectedStatus === "ask" ? null : "ask"; state.selectedNode = null; renderAll(); });
-    $("quickReceiptBtn").addEventListener("click", () => { state.selectedStatus = state.selectedStatus === "receipt" ? null : "receipt"; state.selectedNode = null; renderAll(); });
-    $("startTriageBtn").addEventListener("click", () => { const q = getPendingQueue(); if (q[0]) openDrawer(q[0].id); });
-    $("nextPendingBtn").addEventListener("click", () => {
-      const q = getPendingQueue();
-      if (!q.length) { closeAllDrawers(); return; }
-      const idx = q.findIndex((x) => x.id === state.activeItemId);
-      openDrawer(q[(idx + 1) % q.length].id);
-    });
-    $("imLogBtn").addEventListener("click", openImDrawer);
-    $("closeImDrawer").addEventListener("click", closeAllDrawers);
-    $("simulateBtn").addEventListener("click", simulateNewEvent);
-    $("closeDrawer").addEventListener("click", closeAllDrawers);
-    $("drawerBackdrop").addEventListener("click", closeAllDrawers);
+    // =========================================================================
+    // 6. Command Palette (⌘K) & Event Wiring
+    // =========================================================================
+    function openCmd() {
+      $("cmdModal").classList.remove("hidden"); $("cmdModal").classList.add("flex");
+      $("cmdInput").value = ""; $("cmdInput").focus(); renderCmdList("");
+    }
+    function closeCmd() { $("cmdModal").classList.add("hidden"); $("cmdModal").classList.remove("flex"); }
+    function renderCmdList(q) {
+      const term = q.toLowerCase();
+      const actions = [
+        { label: "切换到：总览看板", run: () => { state.tab = "board"; renderAll(); } },
+        { label: `切换到：待我处理 (${getPending().length})`, run: () => { state.tab = "inbox"; renderAll(); } },
+        { label: "切换到：全局流程", run: () => { state.tab = "flow"; renderAll(); } },
+        { label: "切换到：规则与健康", run: () => { state.tab = "ops"; renderAll(); } },
+        { label: "打开中台连接设置", run: () => { $("settingsModal").classList.remove("hidden"); $("settingsModal").classList.add("flex"); } },
+        ...state.items.slice(0, 12).map((i) => ({ label: `${i.lane} · ${i.title}`, run: () => openDrawer(i.id) })),
+      ].filter((a) => !term || a.label.toLowerCase().includes(term));
+      $("cmdList").innerHTML = actions.map((a, idx) => `<button data-cmd-i="${idx}" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[var(--background)] transition truncate">${esc(a.label)}</button>`).join("");
+      $("cmdList").querySelectorAll("[data-cmd-i]").forEach((b) => b.addEventListener("click", () => { closeCmd(); actions[Number(b.getAttribute("data-cmd-i"))].run(); }));
+    }
 
-    $("connectBtn").addEventListener("click", () => { $("connectError").classList.add("hidden"); $("connectModal").classList.remove("hidden"); $("connectModal").classList.add("flex"); });
-    const closeConnect = () => { $("connectModal").classList.add("hidden"); $("connectModal").classList.remove("flex"); };
-    $("closeConnect").addEventListener("click", closeConnect);
-    $("useDemoBtn").addEventListener("click", () => {
-      state.mode = "demo"; state.seq = 64; state.items = structuredClone(DEMO_ITEMS); state.imLogs = structuredClone(DEMO_IM_LOGS);
-      $("modeText").textContent = "演示模式"; closeConnect(); renderAll(); showToast("已切回演示模式");
-    });
-    $("connectForm").addEventListener("submit", async (e) => {
+    document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => { state.tab = b.getAttribute("data-tab"); renderAll(); }));
+    document.querySelectorAll(".copy-btn").forEach((b) => b.addEventListener("click", () => {
+      navigator.clipboard?.writeText(b.getAttribute("data-copy")); toast("已复制命令");
+    }));
+    $("searchInput").addEventListener("input", (e) => { state.search = e.target.value; renderBoard(); });
+    $("groupToggle").addEventListener("click", () => { state.groupByLane = !state.groupByLane; $("groupToggle").textContent = state.groupByLane ? "按 lane 分组" : "六列泳道"; renderBoard(); });
+    $("refreshBtn").addEventListener("click", () => state.mode === "live" ? loadLiveState().then(() => toast("已同步最新状态")) : toast("预览模式"));
+    $("closeDrawer").addEventListener("click", closeDrawer);
+    $("drawerBackdrop").addEventListener("click", closeDrawer);
+    $("cmdBtn").addEventListener("click", openCmd);
+    $("cmdInput").addEventListener("input", (e) => renderCmdList(e.target.value));
+    $("cmdModal").addEventListener("click", (e) => { if (e.target === $("cmdModal")) closeCmd(); });
+
+    const openSettings = () => {
+      $("setUrl").value = state.hubUrl; $("setKey").value = state.hubKey; $("setError").classList.add("hidden");
+      $("settingsModal").classList.remove("hidden"); $("settingsModal").classList.add("flex");
+    };
+    const closeSettings = () => { $("settingsModal").classList.add("hidden"); $("settingsModal").classList.remove("flex"); };
+    $("settingsBtn").addEventListener("click", openSettings);
+    $("connBadge").addEventListener("click", openSettings);
+    $("closeSettings").addEventListener("click", closeSettings);
+    $("disconnectBtn").addEventListener("click", () => { disconnectHub(); closeSettings(); toast("已断开连接"); });
+    $("retryConnBtn").addEventListener("click", () => connectHub(state.hubUrl, state.hubKey).catch((e) => toast(`重连失败：${e.message}`)));
+
+    $("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const url = $("hubUrlInput").value.trim().replace(/\/+$/, "");
-      const key = $("hubKeyInput").value.trim();
-      if (!url || !key) { $("connectError").textContent = "请填写中台地址和本人密钥"; $("connectError").classList.remove("hidden"); return; }
-      try {
-        const res = await fetch(`${url}/v1/state`, { headers: { "Authorization": `Bearer ${key}` } });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        $("modeText").textContent = "已连接中台"; closeConnect(); showToast("连接成功");
-      } catch (err) {
-        $("connectError").textContent = `连接失败：${err.message}`; $("connectError").classList.remove("hidden");
+      try { await connectHub($("setUrl").value, $("setKey").value); closeSettings(); }
+      catch (err) { $("setError").textContent = `连接失败：${err.message}`; $("setError").classList.remove("hidden"); }
+    });
+
+    $("heroConnectForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("heroError").classList.add("hidden");
+      try { await connectHub($("heroUrl").value, $("heroKey").value); }
+      catch (err) { $("heroError").textContent = `连接失败：${err.message}`; $("heroError").classList.remove("hidden"); }
+    });
+
+    $("previewBtn").addEventListener("click", () => {
+      state.mode = "preview"; state.seq = 64; state.items = structuredClone(SAMPLE_ITEMS); renderAll();
+    });
+    $("exitPreviewBtn").addEventListener("click", () => {
+      state.mode = "disconnected"; state.items = []; renderAll();
+    });
+
+    $("notifyToggle").addEventListener("click", async () => {
+      if (!("Notification" in window)) { toast("当前浏览器不支持桌面通知"); return; }
+      if (Notification.permission === "default") await Notification.requestPermission();
+      state.notifyEnabled = !state.notifyEnabled && Notification.permission === "granted";
+      localStorage.setItem("aa_notify", state.notifyEnabled ? "1" : "0");
+      toast(state.notifyEnabled ? "已开启新待办桌面通知" : "已关闭桌面通知");
+    });
+
+    // Global Keyboard Shortcuts
+    window.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmd(); return; }
+      if (e.key === "Escape") { closeDrawer(); closeCmd(); closeSettings(); return; }
+      if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
+      if (e.key === "/" && state.tab === "board") { e.preventDefault(); $("searchInput").focus(); }
+      if (state.tab === "inbox" && (e.key.toLowerCase() === "j" || e.key.toLowerCase() === "k")) {
+        const p = getPending();
+        if (!p.length) return;
+        const idx = p.findIndex((x) => x.id === state.activeId);
+        const nextIdx = e.key.toLowerCase() === "j" ? (idx + 1) % p.length : (idx - 1 + p.length) % p.length;
+        state.activeId = p[nextIdx].id;
+        renderInbox();
       }
     });
 
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closeAllDrawers(); closeConnect(); }
-      if (e.key === "/" && document.activeElement !== $("searchInput")) { e.preventDefault(); $("searchInput").focus(); }
-    });
-
-    renderAll();
+    // Boot: Auto-connect if owner key exists in sessionStorage
+    $("heroUrl").value = state.hubUrl;
+    if (state.hubKey) {
+      connectHub(state.hubUrl, state.hubKey).catch(() => renderAll());
+    } else {
+      renderAll();
+    }
   </script>
 </body>
 </html>

@@ -48,11 +48,17 @@ agent-autoloop check
 agent-autoloop emit task.new --subject "REQ-DEMO-1"
 ```
 
-### 4. 打开生产看板
+### 4. 启动生产工作台（无 CORS，实时流直连中台）
 
-直接用浏览器打开 `board/index.html`：
-- 默认内置演示数据，完整展示 **6 列泳道（排队 / 处理中 / 待拍板 / 交付回执 / 发布核对中 / 已交付）** 与 **等轴测全局流程图**（左侧 4 个来源：`Wiki 表格` / `内部 Wiki` / `大象 IM 待办` / `Bugs 列表` + `大象 IM` 通知浮岛）；
-- 点击右上角「连接中台」，填入本地 `Hub URL` 与 `Owner Bearer Key` 即可接入真实中台。
+```bash
+agent-autoloop key new owner board
+node board/server.mjs
+```
+
+打开 `http://127.0.0.1:4173`，填入刚才生成的 Owner Key 即可实时接入：
+- 自动通过同源代理订阅 `GET /v1/stream?after=<seq>` 实时事件流，断线自动重连；
+- **4 个主视图**：`总览看板`（六列泳道 / 按 lane 分组）、`待我处理`（Linear 式分栏连续审批，`J`/`K` 切换）、`全局流程`、`规则与健康`（Agent 限流/替补、大象 IM 通道健康、规则暂停/恢复/立即运行、今日与 7 日费用）；
+- 支持 **`⌘K` / `Ctrl+K` 命令面板**、真实 `why` 拉取、自定义回复/打回原因、结案与停止本轮。
 
 ## 4 步验收清单
 
