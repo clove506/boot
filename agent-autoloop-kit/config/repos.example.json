@@ -1,0 +1,22 @@
+{
+  "api-core": {
+    "repo": "git@code.internal:team/api-core.git",
+    "localPath": "~/code/api-core",
+    "defaultBranch": "main",
+    "keywords": ["支付", "回调", "订单", "退款"],
+    "testCmd": "npm test",
+    "buildCmd": "npm run build",
+    "monitorUrl": "https://grafana.internal.example.com/d/api-core",
+    "rollout": "金丝雀 10%（观察 10 分钟）→ 全量 100%"
+  },
+  "web-app": {
+    "repo": "git@code.internal:team/web-app.git",
+    "localPath": "~/code/web-app",
+    "defaultBranch": "main",
+    "keywords": ["前端", "报表", "导出", "看板"],
+    "testCmd": "npm test",
+    "buildCmd": "npm run build",
+    "monitorUrl": "https://grafana.internal.example.com/d/web-app",
+    "rollout": "发布静态资源（保留上一版 hash）→ 抽样验收"
+  }
+}

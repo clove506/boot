@@ -1,0 +1,86 @@
+{
+  "timezone": "Asia/Shanghai",
+  "askFirst": [
+    "删数据",
+    "改数据库表结构",
+    "停服",
+    "花钱",
+    "对外发消息",
+    "改产品方向",
+    "修改权限或密钥"
+  ],
+  "sources": {
+    "wiki_table": { "name": "Wiki 表格" },
+    "wiki_doc": { "name": "内部 Wiki" },
+    "daxiang_todo": { "name": "大象 IM 待办" },
+    "bugs": { "name": "Bugs 列表" }
+  },
+  "agents": {
+    "coder": {
+      "name": "主编码 Agent",
+      "worker": "my-mac",
+      "use": "claude",
+      "access": "edit",
+      "fallback": "backup-coder"
+    },
+    "backup-coder": {
+      "name": "替补 Agent",
+      "worker": "my-mac",
+      "use": "codex",
+      "access": "edit"
+    }
+  },
+  "channels": {
+    "daxiang": {
+      "name": "大象 IM",
+      "answerers": ["REPLACE_WITH_YOUR_MIS"]
+    }
+  },
+  "defaultChannels": ["daxiang"],
+  "rules": [
+    {
+      "name": "Wiki表格需求与Bug",
+      "when": { "source": "wiki_table", "types": ["task.new", "task.followup", "bug.new"] },
+      "to": "coder",
+      "cwd": "~/code",
+      "skill": "internal-coding",
+      "tags": ["internal"],
+      "parallel": 3,
+      "resume": true,
+      "tell": "needed"
+    },
+    {
+      "name": "内部Wiki需求与Bug",
+      "when": { "source": "wiki_doc", "types": ["task.new", "task.followup", "bug.new"] },
+      "to": "coder",
+      "cwd": "~/code",
+      "skill": "internal-coding",
+      "tags": ["internal"],
+      "parallel": 3,
+      "resume": true,
+      "tell": "needed"
+    },
+    {
+      "name": "大象待办需求与Bug",
+      "when": { "source": "daxiang_todo", "types": ["task.new", "task.followup", "bug.new"] },
+      "to": "coder",
+      "cwd": "~/code",
+      "skill": "internal-coding",
+      "tags": ["internal"],
+      "parallel": 3,
+      "resume": true,
+      "tell": "needed"
+    },
+    {
+      "name": "Bugs列表自动跟进",
+      "when": { "source": "bugs", "types": ["bug.new", "task.followup"] },
+      "to": "coder",
+      "cwd": "~/code",
+      "skill": "internal-coding",
+      "tags": ["internal"],
+      "parallel": 3,
+      "resume": true,
+      "tell": "needed"
+    }
+  ]
+}

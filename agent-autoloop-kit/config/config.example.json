@@ -1,0 +1,10 @@
+{
+  "channels": {
+    "daxiang": {
+      "use": "daxiang",
+      "key": "REPLACE_WITH_CHANNEL_KEY",
+      "webhookUrl": "https://REPLACE_WITH_DAXIANG_WEBHOOK_OR_OPENAPI",
+      "boardUrl": "file:///path/to/agent-autoloop-kit/board/index.html"
+    }
+  }
+}
