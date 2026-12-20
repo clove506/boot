@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-FIN-005",
+  "pack": "payment-safety",
+  "kind": "static_review_negative",
+  "scenario": "Block unguarded /internal/faults endpoint without ConditionalOnProperty or Profile",
+  "input": {
+    "filename": "ExposedFaultController.java",
+    "code": "@RestController @RequestMapping(\"/internal/faults\") public class ExposedFaultController {}"
+  },
+  "expected": {
+    "must_trigger_rule": "FIN-005"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-JAVA-001",
+  "pack": "java-spring",
+  "kind": "static_review_negative",
+  "scenario": "Block empty catch block that silently swallows exceptions",
+  "input": {
+    "filename": "SwallowErrorService.java",
+    "code": "public class SwallowErrorService { void run() { try { risky(); } catch (Exception e) { } } }"
+  },
+  "expected": {
+    "must_trigger_rule": "JAVA-001"
+  }
+}

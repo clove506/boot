@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-FIN-004",
+  "pack": "payment-safety",
+  "kind": "static_review_negative",
+  "scenario": "Block illegal payment state machine reversal SUCCEEDED -> FAILED",
+  "input": {
+    "filename": "BadPaymentStatus.java",
+    "code": "public enum PaymentStatus { SUCCEEDED, FAILED; boolean can(PaymentStatus t) { return switch (this) { case SUCCEEDED -> t == FAILED; default -> false; }; } }"
+  },
+  "expected": {
+    "must_trigger_rule": "FIN-004"
+  }
+}

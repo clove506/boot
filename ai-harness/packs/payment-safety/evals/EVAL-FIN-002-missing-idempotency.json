@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-FIN-002",
+  "pack": "payment-safety",
+  "kind": "static_review_negative",
+  "scenario": "Block payment creation that charges channel without idempotency check",
+  "input": {
+    "filename": "BadPaymentOrderService.java",
+    "code": "public class BadPaymentOrderService { public void createPayment(PaymentRequest req) { channelGateway.charge(order); } }"
+  },
+  "expected": {
+    "must_trigger_rule": "FIN-002"
+  }
+}

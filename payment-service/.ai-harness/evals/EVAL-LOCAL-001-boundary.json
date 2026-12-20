@@ -1,0 +1,12 @@
+{
+  "case_id": "EVAL-LOCAL-001",
+  "pack": "repo-local",
+  "kind": "shell_command_test",
+  "scenario": "Verify payment-service boundary zero/negative amount JUnit test passes",
+  "input": {
+    "command": "mvn -B test -Dtest=GeneratedBoundaryAndFaultTest#boundary_zeroAndNegativeAmountsRejected400"
+  },
+  "expected": {
+    "exit_code": 0
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "01_requirement": {
+    "name": "Requirement Analysis",
+    "role": "Domain Product & Risk Analyst",
+    "instructions": "Extract verifiable acceptance criteria, domain invariants, and explicit non-goals.",
+    "required_output_keys": ["requirement_id", "title", "business_goal", "acceptance_criteria", "domain_invariants"],
+    "requires_human_approval": false
+  },
+  "02_functional": {
+    "name": "Functional & Impact Analysis",
+    "role": "Backend Systems Analyst",
+    "instructions": "Identify impacted modules, state transitions, idempotency strategy, and downstream regression scope.",
+    "required_output_keys": ["requirement_id", "impacted_modules", "state_transitions", "downstream_regression_scope"],
+    "requires_human_approval": false
+  },
+  "03_design": {
+    "name": "Architecture & Degradation Design",
+    "role": "Principal Backend Architect",
+    "instructions": "Specify API contracts, data constraints, fault degradation rules, and rollback strategy.",
+    "required_output_keys": ["requirement_id", "api_contracts", "data_model_constraints", "fault_degradation_plan", "rollback_plan"],
+    "requires_human_approval": false
+  },
+  "04_coding": {
+    "name": "Implementation & Build Gate",
+    "role": "Senior Java Engineer",
+    "instructions": "Apply code changes in the target repository following domain invariants and pass build + baseline tests.",
+    "required_output_keys": ["requirement_id", "target_project", "changed_files"],
+    "requires_human_approval": false
+  },
+  "05_test_fault": {
+    "name": "Boundary Test Generation & Fault Injection",
+    "role": "QA & Chaos Engineer",
+    "instructions": "Ensure boundary cases and fault-injection tests exist and pass via the project test command.",
+    "required_output_keys": ["requirement_id", "boundary_cases", "fault_injection_cases"],
+    "requires_human_approval": false
+  },
+  "06_review": {
+    "name": "Static & Independent Code Review Gate",
+    "role": "Independent Security & Financial Code Reviewer",
+    "instructions": "Audit code against all active layered packs. Deterministic static scanner holds veto power.",
+    "required_output_keys": ["requirement_id", "verdict", "findings", "checked_invariants"],
+    "requires_human_approval": false
+  },
+  "07_cd": {
+    "name": "CD Package, Healthcheck & Auto-Rollback Drill",
+    "role": "Release & SRE Engineer",
+    "instructions": "Execute CD verification according to project.json cd.mode (local_jar/docker/ci_only/dry_run).",
+    "required_output_keys": ["requirement_id", "cd_mode", "health_endpoint"],
+    "requires_human_approval": true
+  }
+}

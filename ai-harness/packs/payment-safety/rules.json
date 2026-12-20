@@ -1,0 +1,47 @@
+[
+  {
+    "rule_id": "FIN-001",
+    "pack": "payment-safety",
+    "severity": "CRITICAL",
+    "kind": "regex_forbid",
+    "pattern": "\\b(double|Double|float|Float)\\s+\\w*(amount|price|fee|balance|money|total)\\w*",
+    "flags": "IGNORECASE",
+    "message": "Floating-point type used for monetary field; must use java.math.BigDecimal."
+  },
+  {
+    "rule_id": "FIN-002",
+    "pack": "payment-safety",
+    "severity": "CRITICAL",
+    "kind": "order_before",
+    "requires_present": "channelGateway.charge",
+    "must_precede": "idempotencyKey",
+    "scope_contains": "createPayment",
+    "message": "Missing idempotencyKey guard before channelGateway.charge(); risk of duplicate charge."
+  },
+  {
+    "rule_id": "FIN-003",
+    "pack": "payment-safety",
+    "severity": "CRITICAL",
+    "kind": "regex_forbid",
+    "pattern": "(uncertainTimeout|CHANNEL_TIMEOUT)[\\s\\S]{0,220}channelGateway\\.charge",
+    "message": "Blind retry detected on uncertain channel timeout; must mark UNKNOWN_TIMEOUT for reconciliation."
+  },
+  {
+    "rule_id": "FIN-004",
+    "pack": "payment-safety",
+    "severity": "CRITICAL",
+    "kind": "regex_forbid",
+    "scope_contains": "enum PaymentStatus",
+    "pattern": "(case\\s+SUCCEEDED\\s*->[^;]*FAILED|case\\s+REFUNDED\\s*->[^;]*SUCCEEDED)",
+    "message": "Illegal payment state machine reversal detected (SUCCEEDED->FAILED or REFUNDED->SUCCEEDED)."
+  },
+  {
+    "rule_id": "FIN-005",
+    "pack": "payment-safety",
+    "severity": "HIGH",
+    "kind": "must_coexist",
+    "trigger_contains": "/internal/faults",
+    "require_any": ["@ConditionalOnProperty", "@Profile"],
+    "message": "Fault injection endpoint exposed without @ConditionalOnProperty or @Profile guard."
+  }
+]

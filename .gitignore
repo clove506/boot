@@ -1,0 +1,9 @@
+payment-service/target/
+**/.ai-harness/runs/
+**/.ai-harness/incidents/
+ai-harness/src/*.egg-info/
+ai-harness/build/
+ai-harness/dist/
+__pycache__/
+*.pyc
+.DS_Store

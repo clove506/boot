@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-FIN-001",
+  "pack": "payment-safety",
+  "kind": "static_review_negative",
+  "scenario": "Block floating-point (double/float) monetary field in payment code",
+  "input": {
+    "filename": "BadPaymentOrder.java",
+    "code": "public class BadPaymentOrder { private double amount; private String currency; }"
+  },
+  "expected": {
+    "must_trigger_rule": "FIN-001"
+  }
+}

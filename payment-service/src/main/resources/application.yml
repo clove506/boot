@@ -1,0 +1,18 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+payment:
+  rate-limit:
+    max-requests: ${PAYMENT_RATE_LIMIT_MAX:5}
+    window-ms: ${PAYMENT_RATE_LIMIT_WINDOW_MS:1000}
+  fault-injection:
+    enabled: ${PAYMENT_FAULT_INJECTION_ENABLED:false}

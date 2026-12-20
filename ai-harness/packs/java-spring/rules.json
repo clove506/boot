@@ -1,0 +1,18 @@
+[
+  {
+    "rule_id": "JAVA-001",
+    "pack": "java-spring",
+    "severity": "HIGH",
+    "kind": "regex_forbid",
+    "pattern": "catch\\s*\\([^)]+\\)\\s*\\{\\s*\\}",
+    "message": "Empty catch block swallows exceptions silently; log or rethrow explicitly."
+  },
+  {
+    "rule_id": "JAVA-002",
+    "pack": "java-spring",
+    "severity": "MEDIUM",
+    "kind": "regex_forbid",
+    "pattern": "\\bSystem\\.out\\.print",
+    "message": "Avoid System.out.print in production Spring services; use structured SLF4J logger."
+  }
+]

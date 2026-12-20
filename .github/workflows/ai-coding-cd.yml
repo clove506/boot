@@ -1,0 +1,44 @@
+name: Portable L5 AI Coding Harness CI/CD
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  ai-harness-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install portable ai-harness CLI
+        run: pip install -e ./ai-harness
+
+      - name: Run 7-Stage L5 Pipeline (Zero-Intrusion on payment-service)
+        run: |
+          ai-harness --repo payment-service run \
+            --req .ai-harness/requirements/REQ-001.json \
+            --runner offline \
+            --auto-approve-cd
+
+      - name: Run 3-Layer Eval Benchmark Suite
+        run: ai-harness --repo payment-service eval
+
+      - name: Run Cross-Runner Scorecard & Metrics
+        run: |
+          ai-harness --repo payment-service bench --pack payment-safety --runners offline
+          ai-harness --repo payment-service metrics

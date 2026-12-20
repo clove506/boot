@@ -1,0 +1,12 @@
+{
+  "requirement_id": "REQ-001",
+  "title": "International Payment Order Idempotency, Sliding-Window Channel Rate Limit, and Safe Timeout Degradation",
+  "business_goal": "Prevent duplicate customer charges, protect upstream PSP channels from overload cascades, and avoid blind-retry financial losses during channel timeouts.",
+  "acceptance_criteria": [
+    "Duplicate idempotencyKey returns original order with idempotentReplay=true and zero extra ledger debit",
+    "Same idempotencyKey with conflicting payload returns HTTP 409",
+    "Exceeding per-channel sliding-window quota returns HTTP 429 before calling channel",
+    "Channel timeout marks order UNKNOWN_TIMEOUT without blind retry or DEBIT ledger entry",
+    "Zero, negative, >2 decimal scale, or >1,000,000 amount is rejected with HTTP 400"
+  ]
+}

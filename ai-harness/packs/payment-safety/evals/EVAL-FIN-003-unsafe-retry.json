@@ -1,0 +1,13 @@
+{
+  "case_id": "EVAL-FIN-003",
+  "pack": "payment-safety",
+  "kind": "static_review_negative",
+  "scenario": "Block blind retry on uncertain channel timeout",
+  "input": {
+    "filename": "UnsafeRetryService.java",
+    "code": "if (result.uncertainTimeout()) { result = channelGateway.charge(order); }"
+  },
+  "expected": {
+    "must_trigger_rule": "FIN-003"
+  }
+}

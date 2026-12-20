@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "project_name": "payment-service",
+  "language": "java",
+  "build_tool": "maven",
+  "java_version": "21",
+  "source_dir": "src/main/java",
+  "test_dir": "src/test/java",
+  "commands": {
+    "build": "mvn -B test-compile",
+    "test": "mvn -B test",
+    "package": "mvn -B -DskipTests package"
+  },
+  "packs": [
+    "java-spring",
+    "payment-safety"
+  ],
+  "git": {
+    "branch_isolation": false,
+    "branch_prefix": "ai-harness/"
+  },
+  "cd": {
+    "mode": "local_jar",
+    "health_endpoint": "/actuator/health",
+    "jar_glob": "target/*.jar",
+    "fault_injection_supported": true,
+    "rollback_drill": true
+  }
+}
